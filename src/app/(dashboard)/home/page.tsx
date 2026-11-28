@@ -31,16 +31,27 @@ interface ServerStats {
   userTotalOrders: number;
 }
 
-export default function HomePage() {
-  const [user, setUser] = useState<User | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("auth_user");
-        if (raw) return JSON.parse(raw);
-      } catch {}
+function getClientUser(): { user: User | null; username: string } {
+  if (typeof window === "undefined") return { user: null, username: "" };
+  try {
+    const cached = authService.getCurrentUser();
+    if (cached) {
+      const name = cached.username || (cached.email ? cached.email.split("@")[0] : "");
+      return { user: cached, username: name };
     }
-    return null;
-  });
+    const rawUser = localStorage.getItem("auth_user");
+    if (rawUser) {
+      const parsed = JSON.parse(rawUser);
+      const name = parsed.username || (parsed.email ? parsed.email.split("@")[0] : "");
+      if (name) return { user: parsed, username: name };
+    }
+  } catch {}
+  return { user: null, username: "" };
+}
+
+export default function HomePage() {
+  const [user, setUser] = useState<User | null>(null);
+  const [username, setUsername] = useState<string>("");
   const [stats, setStats] = useState<ServerStats>({
     totalServerOrders: 0,
     totalServices: 0,
@@ -53,15 +64,23 @@ export default function HomePage() {
   const [loadingStats, setLoadingStats] = useState(true);
   const { formatAmount } = useCurrency();
 
-  const currentUser = user || (typeof window !== "undefined" ? authService.getCurrentUser() : null);
-  const displayName = currentUser?.username || (currentUser?.email ? currentUser.email.split("@")[0] : "");
-
   useEffect(() => {
-    const cached = authService.getCurrentUser();
-    if (cached) setUser(cached);
+    // Extract immediately on mount to prevent any flicker
+    const initial = getClientUser();
+    if (initial.username) {
+      setUsername(initial.username);
+    }
+    if (initial.user) {
+      setUser(initial.user);
+    }
 
+    // Refresh from backend profile
     authService.getProfile().then((fresh) => {
-      if (fresh) setUser(fresh);
+      if (fresh) {
+        setUser(fresh);
+        const name = fresh.username || (fresh.email ? fresh.email.split("@")[0] : "");
+        if (name) setUsername(name);
+      }
     });
 
     const fetchStats = async () => {
@@ -87,6 +106,8 @@ export default function HomePage() {
     fetchStats();
   }, []);
 
+  const effectiveUsername = username || user?.username || (user?.email ? user.email.split("@")[0] : "");
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8 text-white">
       {/* Welcome Section */}
@@ -105,9 +126,9 @@ export default function HomePage() {
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight text-white flex items-center flex-wrap gap-2">
               <span>أهلاً بك</span>
-              {displayName ? (
+              {effectiveUsername ? (
                 <span className="text-[#00df82] font-black drop-shadow-[0_0_15px_rgba(0,223,130,0.5)]">
-                  ، {displayName}
+                  ، {effectiveUsername}
                 </span>
               ) : null}
               <span>👋</span>

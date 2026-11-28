@@ -9,27 +9,30 @@ import type { User } from "@/types";
 import { Wallet, User as UserIcon, LogOut } from "lucide-react";
 
 export default function TopNavbar() {
-  const [user, setUser] = useState<User | null>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const raw = localStorage.getItem("auth_user");
-        if (raw) return JSON.parse(raw);
-      } catch {}
-    }
-    return null;
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [username, setUsername] = useState<string>("");
   const { formatAmount } = useCurrency();
-  const currentUser = user || (typeof window !== "undefined" ? authService.getCurrentUser() : null);
-  const displayName = currentUser?.username || (currentUser?.email ? currentUser.email.split("@")[0] : "");
 
   useEffect(() => {
+    // Instant sync from client cache
     const cached = authService.getCurrentUser();
-    if (cached) setUser(cached);
+    if (cached) {
+      setUser(cached);
+      const name = cached.username || (cached.email ? cached.email.split("@")[0] : "");
+      if (name) setUsername(name);
+    }
 
+    // Refresh from profile API
     authService.getProfile().then((fresh) => {
-      if (fresh) setUser(fresh);
+      if (fresh) {
+        setUser(fresh);
+        const name = fresh.username || (fresh.email ? fresh.email.split("@")[0] : "");
+        if (name) setUsername(name);
+      }
     });
   }, []);
+
+  const displayName = username || user?.username || (user?.email ? user.email.split("@")[0] : "");
 
   return (
     <header className="sticky top-0 z-30 w-full border-b border-zinc-800 bg-zinc-950/90 backdrop-blur-md">
