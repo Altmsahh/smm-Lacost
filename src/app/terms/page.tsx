@@ -255,29 +255,23 @@ export default function TermsPage() {
         </div>
 
         {/* Final Agreement Card / الإقرار */}
-        <div className="p-6 sm:p-8 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-zinc-950 to-emerald-950/40 border border-[#00df82]/40 shadow-2xl text-center space-y-4">
-          <div className="inline-flex items-center justify-center size-12 rounded-2xl bg-[#00df82]/10 border border-[#00df82]/40 text-[#00df82]">
-            <CheckCircle2 className="size-7" />
+        <div className="p-6 sm:p-8 rounded-2xl bg-zinc-950/90 border border-zinc-800 shadow-xl text-center space-y-3">
+          <div className="inline-flex items-center justify-center size-12 rounded-2xl bg-emerald-950/40 border border-[#00df82]/30 text-[#00df82]">
+            <CheckCircle2 className="size-6" />
           </div>
-          <h4 className="text-xl font-extrabold text-white">
+          <h4 className="text-lg sm:text-xl font-bold text-white">
             📝 إقرار وتعهد الاستخدام
           </h4>
-          <p className="text-sm sm:text-base text-gray-300 max-w-2xl mx-auto leading-relaxed">
-            باستخدامك لموقع <strong className="text-[#00df82]">Lacost SMM</strong>، فإنك تقر بأنك قرأت وفهمت وتوافق على جميع الشروط المذكورة أعلاه بالكامل، وتتعهد بالالتزام بها.
+          <p className="text-sm sm:text-base text-gray-400 max-w-2xl mx-auto leading-relaxed">
+            باستخدامك لموقع <strong className="text-white">Lacost SMM</strong>، فإنك تقر بأنك قرأت وفهمت وتوافق على جميع الشروط والسياسات المذكورة أعلاه بالكامل.
           </p>
 
-          <div className="pt-2 flex items-center justify-center gap-3 flex-wrap">
+          <div className="pt-2 flex items-center justify-center">
             <Link
-              href="/register"
-              className="px-6 py-2.5 rounded-xl bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold text-sm shadow-lg shadow-[#00df82]/25 transition-all"
+              href="/"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-gray-300 hover:text-white border border-zinc-800 text-xs font-semibold transition-all"
             >
-              إنشاء حساب جديد
-            </Link>
-            <Link
-              href="/home"
-              className="px-6 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white border border-zinc-700 font-semibold text-sm transition-all"
-            >
-              لوحة التحكم
+              <span>← العودة للصفحة الرئيسية</span>
             </Link>
           </div>
         </div>
@@ -290,10 +284,6 @@ export default function TermsPage() {
           <div className="flex items-center gap-4">
             <Link href="/" className="hover:text-white transition-colors">
               الرئيسية
-            </Link>
-            <span>•</span>
-            <Link href="/home/services" className="hover:text-white transition-colors">
-              قائمة الخدمات
             </Link>
             <span>•</span>
             <Link href="/terms" className="text-[#00df82] font-semibold">

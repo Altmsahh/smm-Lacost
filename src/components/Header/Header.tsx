@@ -38,11 +38,8 @@ function Header() {
           <Link className="text-sm font-medium text-gray-400 hover:text-white transition-colors hidden sm:inline" href="/">
             الرئيسية
           </Link>
-          <Link className="text-sm font-medium text-gray-400 hover:text-white transition-colors hidden sm:inline" href="/home/services">
-            الخدمات
-          </Link>
           <Link className="text-sm font-medium text-gray-400 hover:text-white transition-colors hidden sm:inline" href="/terms">
-            الشروط
+            شروط الاستخدام
           </Link>
           <Link className="text-sm font-medium text-gray-400 hover:text-white transition-colors" href="/login">
             دخول

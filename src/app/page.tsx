@@ -89,15 +89,15 @@ export default function HomePage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.4, duration: 0.6 }}
           >
-            <Link href="/home/services">
+            <Link href="/register">
               <Button size="lg" className="gap-2 bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold rounded-xl px-6 h-12 shadow-lg shadow-[#00df82]/30 cursor-pointer">
-                {t("nav.services")}
+                ابدأ الآن مجاناً
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
-            <Link href="/register">
+            <Link href="/login">
               <Button size="lg" variant="outline" className="border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white font-semibold rounded-xl px-6 h-12 cursor-pointer">
-                {t("nav.register")}
+                {t("nav.login")}
               </Button>
             </Link>
             <Link href="/login">
