@@ -15,6 +15,7 @@ import {
   X,
   ChevronRight,
   Server,
+  ShieldCheck,
 } from "lucide-react";
 
 const navItems = [
@@ -25,6 +26,7 @@ const navItems = [
   { label: "تعويضات الطلبات (Refunds)", href: "/home/refunds", icon: RotateCcw },
   { label: "إضافة أموال (Add Funds)", href: "/home/add-funds", icon: Wallet },
   { label: "Api", href: "/home/api", icon: Server },
+  { label: "شروط الاستخدام (Terms)", href: "/home/terms", icon: ShieldCheck },
 ];
 
 export default function DashboardSidebar() {
