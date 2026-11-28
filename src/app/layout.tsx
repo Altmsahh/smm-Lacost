@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
-import { Inter } from "next/font/google";
+import { Cairo } from "next/font/google";
 import { QueryProvider, ThemeProvider, CurrencyProvider } from "@/providers";
 import { rtlLocales, type Locale } from "@/i18n/config";
 import { ToastContainer } from "react-toastify";
@@ -9,9 +9,11 @@ import WhatsAppSupport from "@/components/WhatsAppSupport";
 import "react-toastify/dist/ReactToastify.css";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-sans",
-  subsets: ["latin"],
+const cairo = Cairo({
+  subsets: ["arabic", "latin"],
+  variable: "--font-cairo",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -72,9 +74,10 @@ export default async function RootLayout({
   const dir = rtlLocales.includes(locale as Locale) ? "rtl" : "ltr";
 
   return (
-    <html lang={locale} dir={dir} suppressHydrationWarning>
+    <html lang={locale} dir={dir} suppressHydrationWarning className={cairo.variable}>
       <body
-        className={`${inter.variable} min-h-screen bg-background font-sans antialiased`}
+        className={`${cairo.variable} min-h-screen bg-background font-sans antialiased`}
+        style={{ fontFamily: 'var(--font-cairo), "Cairo", system-ui, sans-serif' }}
       >
         <NextIntlClientProvider messages={messages}>
           <ThemeProvider>
