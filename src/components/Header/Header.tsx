@@ -41,6 +41,9 @@ function Header() {
           <Link className="text-sm font-medium text-gray-400 hover:text-white transition-colors hidden sm:inline" href="/home/services">
             الخدمات
           </Link>
+          <Link className="text-sm font-medium text-gray-400 hover:text-white transition-colors hidden sm:inline" href="/terms">
+            الشروط
+          </Link>
           <Link className="text-sm font-medium text-gray-400 hover:text-white transition-colors" href="/login">
             دخول
           </Link>
