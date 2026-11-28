@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
 import CurrencySwitcher from "@/components/CurrencySwitcher";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { authService } from "@/services";
@@ -38,10 +40,30 @@ export default function TopNavbar() {
     <header className="sticky top-0 z-30 w-full border-b border-zinc-800 bg-zinc-950/90 backdrop-blur-md">
       {/* Top Main Row */}
       <div className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 pe-14 lg:pe-8">
-        {/* Left: Quick Balance Badge / User info */}
+        {/* Left: Mobile Logo or Desktop Balance Badge + User info */}
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          {/* لوجو الموقع في شاشات الموبايل بدلاً من الرصيد */}
+          <Link href="/home" className="sm:hidden flex items-center gap-2 group">
+            <div className="relative size-8 rounded-[11px] p-0.5 border border-emerald-500/40 bg-gradient-to-br from-zinc-800 to-zinc-950 shadow-md ring-1 ring-[#00df82]/30 group-hover:border-[#00df82] group-hover:ring-[#00df82]/60 transition-all">
+              <div className="relative w-full h-full rounded-[9px] overflow-hidden flex items-center justify-center">
+                <Image
+                  src="/logo-new.png"
+                  alt="SMM Lacost"
+                  fill
+                  className="object-contain p-0.5"
+                  priority
+                />
+              </div>
+            </div>
+            <span className="text-sm font-bold tracking-tight text-white flex items-center gap-1">
+              <span className="text-[#00df82] font-black drop-shadow-[0_0_8px_rgba(0,223,130,0.45)]">SMM</span>
+              <span>Lacost</span>
+            </span>
+          </Link>
+
+          {/* الرصيد يظهر في الشاشات العادية (Desktop) */}
           {user && (
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-950 border border-[#00df82]/30 shadow-sm shadow-[#00df82]/10">
+            <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-950 border border-[#00df82]/30 shadow-sm shadow-[#00df82]/10">
               <div className="size-6 rounded-lg bg-emerald-950/70 border border-[#00df82]/40 flex items-center justify-center text-[#00df82] shrink-0">
                 <Wallet className="size-3.5" />
               </div>
@@ -58,7 +80,7 @@ export default function TopNavbar() {
             <div className="flex items-center gap-1.5 text-xs text-gray-400">
               <UserIcon className="size-3.5 text-[#00df82] shrink-0" />
               <span className="hidden sm:inline">مرحباً،</span>
-              <strong className="text-[#00df82] font-semibold truncate max-w-[120px] sm:max-w-none">
+              <strong className="text-[#00df82] font-semibold truncate max-w-[100px] sm:max-w-none">
                 {displayName}
               </strong>
             </div>
@@ -92,24 +114,29 @@ export default function TopNavbar() {
       </div>
 
       {/* Mobile Sub-Bar: ينزل تحت الـ nav في شاشات الموبايل */}
-      <div className="sm:hidden flex items-center justify-between gap-2 px-4 py-2 border-t border-zinc-800/80 bg-zinc-950/95">
-        {/* العملة */}
-        <div className="flex items-center">
-          <CurrencySwitcher compact />
-        </div>
+      <div className="sm:hidden flex items-center justify-between gap-2 px-3 py-2 border-t border-zinc-800/80 bg-zinc-950/95 overflow-x-auto">
+        {/* الرصيد في الموبايل */}
+        {user && (
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-zinc-900 border border-[#00df82]/30 text-xs shrink-0">
+            <Wallet className="size-3 text-[#00df82]" />
+            <span className="font-mono font-bold text-[#00df82]">{formatAmount(user.balance)}</span>
+          </div>
+        )}
 
-        {/* اللغة */}
-        <div className="flex items-center">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* العملة */}
+          <CurrencySwitcher compact />
+          {/* اللغة */}
           <LanguageSwitcher />
         </div>
 
         {/* زر تسجيل الخروج */}
         <button
           onClick={() => authService.logout()}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-red-950/50 border border-zinc-800 hover:border-red-800/70 text-gray-300 hover:text-red-400 text-xs font-bold transition-all duration-200 cursor-pointer shadow-sm group"
-          title="تسجيل الخروج من الحساب"
+          className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-red-950/50 border border-zinc-800 text-gray-300 hover:text-red-400 text-xs font-bold transition-all cursor-pointer shrink-0"
+          title="تسجيل الخروج"
         >
-          <LogOut className="size-3.5 text-red-400 group-hover:scale-110 transition-transform" />
+          <LogOut className="size-3 text-red-400" />
           <span>خروج</span>
         </button>
       </div>
