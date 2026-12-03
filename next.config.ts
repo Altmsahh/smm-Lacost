@@ -25,20 +25,6 @@ const nextConfig: NextConfig = {
     DIRECT_URL: process.env.DIRECT_URL || DEFAULT_DIRECT_URL,
     JWT_SECRET: process.env.JWT_SECRET || "smm-lacost-super-secret-key-2026",
   },
-  async redirects() {
-    return [
-      {
-        source: "/dashboard",
-        destination: "/home",
-        permanent: true,
-      },
-      {
-        source: "/dashboard/:path*",
-        destination: "/home/:path*",
-        permanent: true,
-      },
-    ];
-  },
 };
 
 export default withNextIntl(nextConfig);

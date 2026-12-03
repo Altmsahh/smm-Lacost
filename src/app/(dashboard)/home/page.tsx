@@ -138,7 +138,7 @@ export default function HomePage() {
             </p>
           </div>
           <div className="flex items-center gap-3 shrink-0">
-            <Link href="/home/add-funds">
+            <Link href="/add-funds">
               <Button
                 variant="outline"
                 className="border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white font-bold px-4 py-2.5 rounded-xl cursor-pointer"
@@ -146,7 +146,7 @@ export default function HomePage() {
                 شحن الرصيد
               </Button>
             </Link>
-            <Link href="/home/new-order">
+            <Link href="/new-order">
               <Button className="bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold px-6 py-2.5 rounded-xl cursor-pointer shadow-lg shadow-[#00df82]/25 hover:shadow-[#00df82]/40 transition-all">
                 + طلب جديد
               </Button>
@@ -181,7 +181,7 @@ export default function HomePage() {
                 <span>الربط التلقائي نشط</span>
               </div>
               <Link
-                href="/home/api"
+                href="/api"
                 className="text-xs text-gray-400 hover:text-[#00df82] flex items-center gap-1 transition-colors px-2 py-1"
               >
                 <span>توثيق الـ API</span>
@@ -344,7 +344,7 @@ export default function HomePage() {
 
       {/* Quick Actions */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Link href="/home/new-order" className="block group">
+        <Link href="/new-order" className="block group">
           <div className="p-6 rounded-2xl border border-zinc-800/90 bg-zinc-950/90 hover:border-[#00df82]/50 hover:shadow-[0_0_25px_rgba(0,223,130,0.15)] transition-all duration-300 h-full flex flex-col justify-between shadow-md">
             <div>
               <div className="p-3 rounded-xl bg-emerald-950/60 border border-[#00df82]/30 text-[#00df82] w-fit mb-4 group-hover:scale-110 transition-transform">
@@ -363,7 +363,7 @@ export default function HomePage() {
           </div>
         </Link>
 
-        <Link href="/home/services" className="block group">
+        <Link href="/services" className="block group">
           <div className="p-6 rounded-2xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-600 hover:bg-zinc-900 transition-all duration-200 h-full flex flex-col justify-between shadow-md">
             <div>
               <div className="p-3 rounded-xl bg-zinc-800 border border-zinc-700 text-white w-fit mb-4 group-hover:scale-105 transition-transform">
@@ -383,7 +383,7 @@ export default function HomePage() {
           </div>
         </Link>
 
-        <Link href="/home/add-funds" className="block group">
+        <Link href="/add-funds" className="block group">
           <div className="p-6 rounded-2xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-600 hover:bg-zinc-900 transition-all duration-200 h-full flex flex-col justify-between shadow-md">
             <div>
               <div className="p-3 rounded-xl bg-zinc-800 border border-zinc-700 text-white w-fit mb-4 group-hover:scale-105 transition-transform">

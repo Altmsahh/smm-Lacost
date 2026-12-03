@@ -20,13 +20,13 @@ import {
 
 const navItems = [
   { label: "لوحة التحكم (Dashboard)", href: "/home", icon: LayoutDashboard },
-  { label: "طلب جديد (New Order)", href: "/home/new-order", icon: PlusCircle },
-  { label: "الخدمات (Services)", href: "/home/services", icon: Layers },
-  { label: "طلباتي (My Orders)", href: "/home/orders", icon: ShoppingCart },
-  { label: "تعويضات الطلبات (Refunds)", href: "/home/refunds", icon: RotateCcw },
-  { label: "إضافة أموال (Add Funds)", href: "/home/add-funds", icon: Wallet },
-  { label: "Api", href: "/home/api", icon: Server },
-  { label: "شروط الاستخدام (Terms)", href: "/home/terms", icon: ShieldCheck },
+  { label: "طلب جديد (New Order)", href: "/new-order", icon: PlusCircle },
+  { label: "الخدمات (Services)", href: "/services", icon: Layers },
+  { label: "طلباتي (My Orders)", href: "/orders", icon: ShoppingCart },
+  { label: "تعويضات الطلبات (Refunds)", href: "/refunds", icon: RotateCcw },
+  { label: "إضافة أموال (Add Funds)", href: "/add-funds", icon: Wallet },
+  { label: "Api", href: "/api", icon: Server },
+  { label: "شروط الاستخدام (Terms)", href: "/terms", icon: ShieldCheck },
 ];
 
 export default function DashboardSidebar() {

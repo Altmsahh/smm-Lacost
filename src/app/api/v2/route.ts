@@ -259,7 +259,7 @@ export async function GET(req: NextRequest) {
   }
   return NextResponse.json({
     message: "SMM Lacost API v2 is active. Please use HTTP POST.",
-    docs: "/home/api",
+    docs: "/api",
   });
 }
 
