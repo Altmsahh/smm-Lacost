@@ -2,6 +2,25 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 
+const PROTECTED_ROUTES = [
+  "/home",
+  "/new-order",
+  "/services",
+  "/orders",
+  "/refunds",
+  "/add-funds",
+  "/providers",
+  "/api",
+  "/terms",
+  "/dashboard",
+];
+
+function isProtectedPath(pathname: string): boolean {
+  return PROTECTED_ROUTES.some(
+    (route) => pathname === route || pathname.startsWith(`${route}/`)
+  );
+}
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -16,12 +35,13 @@ export function proxy(request: NextRequest) {
   const isAuthenticated = Boolean(rawSession && verifySessionToken(rawSession));
 
   if (isAuthenticated) {
-    // المستخدم المسجل: توجيه الصفحات الرئيسية أو الدخول/التسجيل إلى /home
+    // المستخدم المسجل: توجيه الصفحة الرئيسية وصفحات الدخول/التسجيل إلى لوحة التحكم /home
     if (
       pathname === "/" ||
       pathname === "/login" ||
       pathname === "/register" ||
-      pathname === "/signup"
+      pathname === "/signup" ||
+      pathname === "/dashboard"
     ) {
       return NextResponse.redirect(new URL("/home", request.url));
     }
@@ -30,9 +50,9 @@ export function proxy(request: NextRequest) {
   }
 
   // المستخدم غير المسجل:
-  // 1) الدخول لرابط السيرفر الأساسي (/) يوجه مباشرة لصفحة تسجيل الدخول (التي تتيح أيضاً إنشاء حساب)
-  if (pathname === "/") {
-    return NextResponse.redirect(new URL("/login", request.url));
+  // 1) السماح بصفحة السيرفر الرئيسية (/) وصفحتي تسجيل الدخول وإنشاء الحساب فقط
+  if (pathname === "/" || pathname === "/login" || pathname === "/register") {
+    return NextResponse.next();
   }
 
   // 2) توجيه /signup إلى /register
@@ -40,15 +60,13 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/register", request.url));
   }
 
-  // 3) السماح بصفحتي تسجيل الدخول وإنشاء الحساب فقط
-  if (pathname === "/login" || pathname === "/register") {
-    return NextResponse.next();
+  // 3) عند محاولة فتح /home أو أي صفحة داخلية بدون تسجيل دخول، توجيهه مباشرة للصفحة الرئيسية (تسجيل الدخول وإنشاء حساب)
+  if (isProtectedPath(pathname)) {
+    return NextResponse.redirect(new URL("/", request.url));
   }
 
-  // 4) أي مسار آخر (/home أو أي صفحة أخرى) يُظهر صفحة الخطأ 404 المصممة للسيرفر
-  return NextResponse.rewrite(new URL("/__not_found_404__", request.url), {
-    status: 404,
-  });
+  // 4) أي مسار آخر غير موجود يمر إلى صفحة 404 المخصصة للسيرفر (not-found.tsx)
+  return NextResponse.next();
 }
 
 export const config = {

@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { getSessionFromCookies } from "@/lib/session";
+import { getSessionFromCookies } from "@/lib/server-session";
+import LandingPage from "@/components/LandingPage";
 
 export default async function RootPage() {
   const session = await getSessionFromCookies();
@@ -8,5 +9,5 @@ export default async function RootPage() {
     redirect("/home");
   }
 
-  redirect("/login");
+  return <LandingPage />;
 }

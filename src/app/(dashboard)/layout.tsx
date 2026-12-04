@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
+import { redirect } from "next/navigation";
 import DashboardSidebar from "@/components/dashboard/Sidebar";
 import TopNavbar from "@/components/dashboard/TopNavbar";
 import AuthGuard from "@/components/dashboard/AuthGuard";
-import { getSessionFromCookies } from "@/lib/session";
+import { getSessionFromCookies } from "@/lib/server-session";
 
 export default async function DashboardLayout({
   children,
@@ -12,7 +12,7 @@ export default async function DashboardLayout({
   const session = await getSessionFromCookies();
 
   if (!session?.userId) {
-    notFound();
+    redirect("/");
   }
 
   return (

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getSessionFromCookies, getSessionFromRequest } from "@/lib/session";
+import { getSessionFromRequest } from "@/lib/session";
+import { getSessionFromCookies } from "@/lib/server-session";
 
 // Helper to retry database queries if Neon serverless DB is waking up
 async function findUserWithRetry(userId: string, retries = 2): Promise<any> {
