@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import DashboardSidebar from "@/components/dashboard/Sidebar";
 import TopNavbar from "@/components/dashboard/TopNavbar";
 import AuthGuard from "@/components/dashboard/AuthGuard";
@@ -12,7 +12,7 @@ export default async function DashboardLayout({
   const session = await getSessionFromCookies();
 
   if (!session?.userId) {
-    redirect("/");
+    notFound();
   }
 
   return (

@@ -2,30 +2,11 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 
-const PROTECTED_ROUTES = [
-  "/home",
-  "/new-order",
-  "/services",
-  "/orders",
-  "/refunds",
-  "/add-funds",
-  "/providers",
-  "/api",
-  "/terms",
-  "/dashboard",
-];
-
-function isProtectedPath(pathname: string): boolean {
-  return PROTECTED_ROUTES.some(
-    (route) => pathname === route || pathname.startsWith(`${route}/`)
-  );
-}
-
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // السماح بمرور جميع نقاط نهاية الـ API الداخلية (مثل /api/auth/* و /api/v2)
-  // بينما المسار الدقيق /api يُعامل كصفحة توثيق API محمية داخل الداشبورد
+  // بينما المسار الدقيق /api يُعامل كصفحة محمية تتطلب تسجيل الدخول
   if (pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
@@ -60,13 +41,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL("/register", request.url));
   }
 
-  // 3) عند محاولة فتح /home أو أي صفحة داخلية بدون تسجيل دخول، توجيهه مباشرة للصفحة الرئيسية (تسجيل الدخول وإنشاء حساب)
-  if (isProtectedPath(pathname)) {
-    return NextResponse.redirect(new URL("/", request.url));
-  }
-
-  // 4) أي مسار آخر غير موجود يمر إلى صفحة 404 المخصصة للسيرفر (not-found.tsx)
-  return NextResponse.next();
+  // 3) أي مسار آخر يكتبه المستخدم قبل تسجيل الدخول أو إنشاء الحساب يُظهر صفحة الخطأ 404 المصممة للسيرفر
+  return NextResponse.rewrite(new URL("/__not_found_404__", request.url), {
+    status: 404,
+  });
 }
 
 export const config = {
