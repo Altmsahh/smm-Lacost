@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/session";
 import { SMMProviderClient } from "@/lib/provider-api";
+import { orderSchema } from "@/lib/validators";
 
 function getUserId(req: NextRequest): string | null {
   return getSessionFromRequest(req)?.userId || null;
@@ -34,17 +35,20 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { serviceId, link, quantity } = body;
+    const validation = orderSchema.safeParse(body);
 
-    const qty = parseInt(String(quantity), 10);
-    const svcId = parseInt(String(serviceId), 10);
-
-    if (!svcId || !link || !qty || qty <= 0) {
+    if (!validation.success) {
       return NextResponse.json(
-        { error: "يرجى ملء جميع بيانات الطلب (الخدمة، الرابط، الكمية)" },
+        {
+          error:
+            validation.error.issues[0]?.message ||
+            "يرجى ملء جميع بيانات الطلب بشكل صحيح (الخدمة، الرابط، الكمية)",
+        },
         { status: 400 }
       );
     }
+
+    const { serviceId: svcId, link, quantity: qty } = validation.data;
 
     const user = await prisma.user.findUnique({
       where: { id: userId },

@@ -3,6 +3,7 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { Layers, Search, ChevronDown, ChevronUp, Info } from "lucide-react";
 import { useCurrency } from "@/providers";
+import { sanitizeSearchInput } from "@/lib/validators";
 
 interface ServiceItem {
   id: number;
@@ -129,7 +130,8 @@ export default function ServicesPage() {
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
+          maxLength={80}
           placeholder="ابحث برقم الخدمة (ID) أو بالاسم..."
           className="w-full h-11 pr-11 pl-4 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500/50"
         />

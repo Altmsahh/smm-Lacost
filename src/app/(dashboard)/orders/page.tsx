@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { ShoppingCart, ExternalLink, Search, RefreshCw } from "lucide-react";
 import { useCurrency } from "@/providers";
+import { sanitizeSearchInput } from "@/lib/validators";
 
 type OrderStatus = "pending" | "in_progress" | "completed" | "partial" | "cancelled" | "refunded";
 
@@ -86,7 +87,8 @@ export default function OrdersPage() {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
+            maxLength={80}
             placeholder="ابحث برقم الطلب، الخدمة، أو الرابط..."
             className="w-full h-11 pr-11 pl-4 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500/50"
           />

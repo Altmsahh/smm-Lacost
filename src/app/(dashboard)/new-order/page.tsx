@@ -16,6 +16,7 @@ import {
   Check,
 } from "lucide-react";
 import { useCurrency } from "@/providers";
+import { orderSchema, REGEX, sanitizeSearchInput } from "@/lib/validators";
 
 interface ServiceItem {
   id: number;
@@ -267,9 +268,40 @@ export default function NewOrderPage() {
     ? (Number(quantity) * currentService.rate) / 1000
     : 0;
 
+  const [formValidationError, setFormValidationError] = useState<string | null>(null);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentService || !link || !quantity) return;
+    if (!currentService) return;
+    setFormValidationError(null);
+
+    const validation = orderSchema.safeParse({
+      serviceId: currentService.id,
+      link,
+      quantity,
+    });
+
+    if (!validation.success) {
+      setFormValidationError(
+        validation.error.issues[0]?.message || "يرجى التحقق من صحة الرابط والكمية"
+      );
+      return;
+    }
+
+    const qty = validation.data.quantity;
+    if (qty < currentService.minQuantity) {
+      setFormValidationError(
+        `الحد الأدنى للكمية في هذه الخدمة هو ${currentService.minQuantity.toLocaleString()}`
+      );
+      return;
+    }
+    if (qty > currentService.maxQuantity) {
+      setFormValidationError(
+        `الحد الأقصى للكمية في هذه الخدمة هو ${currentService.maxQuantity.toLocaleString()}`
+      );
+      return;
+    }
+
     setOrderError(null);
     setOrderSuccessData(null);
     setIsConfirmOpen(true);
@@ -415,13 +447,16 @@ export default function NewOrderPage() {
               type="text"
               value={serviceSearch}
               onChange={(e) => {
-                const val = e.target.value;
+                const val = sanitizeSearchInput(e.target.value);
                 setServiceSearch(val);
                 // If typed exact ID number, auto-select it
-                const exact = services.find((s) => s.id.toString() === val.trim());
-                if (exact) {
-                  setSelectedService(exact.id);
-                  setSelectedCategory(exact.categoryId);
+                const trimmed = val.trim();
+                if (REGEX.POSITIVE_INT.test(trimmed)) {
+                  const exact = services.find((s) => s.id.toString() === trimmed);
+                  if (exact) {
+                    setSelectedService(exact.id);
+                    setSelectedCategory(exact.categoryId);
+                  }
                 }
               }}
               placeholder="اكتب رقم الخدمة (ID) للوصول المباشر أو ابحث بالاسم..."
@@ -483,8 +518,13 @@ export default function NewOrderPage() {
           <input
             type="url"
             value={link}
-            onChange={(e) => setLink(e.target.value)}
+            onChange={(e) => {
+              setLink(e.target.value.replace(/\s+/g, ""));
+              if (formValidationError) setFormValidationError(null);
+            }}
             placeholder="https://... رابط الحساب أو المنشور"
+            pattern="https?://.+"
+            maxLength={500}
             dir="ltr"
             className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500/50"
             required
@@ -499,7 +539,10 @@ export default function NewOrderPage() {
           <input
             type="number"
             value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
+            onChange={(e) => {
+              setQuantity(e.target.value.replace(/\D/g, "").slice(0, 9));
+              if (formValidationError) setFormValidationError(null);
+            }}
             placeholder={
               currentService
                 ? `الحد الأدنى: ${currentService.minQuantity} — الحد الأقصى: ${currentService.maxQuantity}`
@@ -529,6 +572,14 @@ export default function NewOrderPage() {
             </p>
           )}
         </div>
+
+        {/* Validation Error Banner */}
+        {formValidationError && (
+          <div className="p-3.5 rounded-xl bg-red-950/50 border border-red-800 text-red-200 text-xs flex items-center gap-2">
+            <AlertCircle className="size-4 shrink-0 text-red-400" />
+            <span>{formValidationError}</span>
+          </div>
+        )}
 
         {/* Submit Button */}
         <Button

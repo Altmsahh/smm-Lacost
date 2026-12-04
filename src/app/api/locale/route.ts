@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { locales, type Locale } from "@/i18n/config";
+import { REGEX } from "@/lib/validators";
 
 export async function POST(request: NextRequest) {
   try {
     const { locale } = await request.json();
+    const cleanLocale = typeof locale === "string" ? locale.trim() : "";
 
-    if (!locale || !locales.includes(locale as Locale)) {
+    if (!REGEX.LOCALE.test(cleanLocale) || !locales.includes(cleanLocale as Locale)) {
       return NextResponse.json({ error: "Invalid locale" }, { status: 400 });
     }
 
-    const response = NextResponse.json({ success: true, locale });
-    response.cookies.set("NEXT_LOCALE", locale, {
+    const response = NextResponse.json({ success: true, locale: cleanLocale });
+    response.cookies.set("NEXT_LOCALE", cleanLocale, {
       path: "/",
       maxAge: 31536000,
       sameSite: "lax",

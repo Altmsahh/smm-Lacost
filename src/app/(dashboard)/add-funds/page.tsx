@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { authService } from "@/services";
 import { useCurrency } from "@/providers";
+import { vodafoneDepositSchema } from "@/lib/validators";
 import type { User } from "@/types";
 
 // رقم فودافون كاش الخاص بالسيرفر
@@ -104,12 +105,14 @@ export default function AddFundsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!amount || numAmount < 10) {
-      setError("الحد الأدنى للشحن هو 10 جنيه مصري");
-      return;
-    }
-    if (!phone || !transactionRef) {
-      setError("يرجى إدخال رقم الهاتف المحول منه ورقم العملية (المرجع)");
+    const validation = vodafoneDepositSchema.safeParse({
+      amount,
+      phone,
+      transactionRef,
+      amountInUsd: totalUsdWithBonus,
+    });
+    if (!validation.success) {
+      setError(validation.error.issues[0]?.message || "يرجى إدخال بيانات صحيحة");
       return;
     }
 
@@ -419,9 +422,11 @@ export default function AddFundsPage() {
                 <input
                   type="number"
                   value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
                   placeholder="مثال: 500"
                   min="10"
+                  max="100000"
+                  step="0.01"
                   required
                   className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm font-mono placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
                 />
@@ -468,8 +473,11 @@ export default function AddFundsPage() {
               <input
                 type="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 11))}
                 placeholder="01XXXXXXXXX"
+                pattern="^01[0125][0-9]{8}$"
+                maxLength={11}
+                title="رقم المحفظة يجب أن يكون 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015"
                 dir="ltr"
                 required
                 className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm font-mono placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
@@ -484,8 +492,12 @@ export default function AddFundsPage() {
               <input
                 type="text"
                 value={transactionRef}
-                onChange={(e) => setTransactionRef(e.target.value)}
+                onChange={(e) => setTransactionRef(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40))}
                 placeholder="أدخل كود المرجع أو رقم العملية"
+                pattern="^[a-zA-Z0-9_-]{4,40}$"
+                minLength={4}
+                maxLength={40}
+                title="4 إلى 40 حرفاً إنجليزياً أو رقماً بدون مسافات"
                 dir="ltr"
                 required
                 className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm font-mono placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"

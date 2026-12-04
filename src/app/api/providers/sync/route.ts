@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SMMProviderClient, RemoteService } from "@/lib/provider-api";
 import { getSessionFromRequest } from "@/lib/session";
+import { REGEX } from "@/lib/validators";
 
 function getUserIdFromRequest(request: NextRequest): string | null {
   return getSessionFromRequest(request)?.userId || null;
@@ -33,9 +34,25 @@ export async function POST(request: NextRequest) {
       mode = "preview", // "preview" or "import"
     } = body;
 
-    let targetUrl = url;
-    let targetApiKey = apiKey;
-    let targetUsername = username;
+    if (providerId !== undefined && providerId !== null && !REGEX.POSITIVE_INT.test(String(providerId).trim())) {
+      return NextResponse.json({ error: "معرف المزود غير صالح" }, { status: 400 });
+    }
+
+    const markupStr = String(markupPercent).trim();
+    if (!REGEX.MARKUP_PERCENT.test(markupStr) || Number(markupStr) > 500) {
+      return NextResponse.json(
+        { error: "نسبة المكسب يجب أن تكون رقماً صحيحاً بين 0 و 500" },
+        { status: 400 }
+      );
+    }
+
+    if (mode !== "preview" && mode !== "import") {
+      return NextResponse.json({ error: "وضع المزامنة غير صالح" }, { status: 400 });
+    }
+
+    let targetUrl = typeof url === "string" ? url.trim() : url;
+    let targetApiKey = typeof apiKey === "string" ? apiKey.trim() : apiKey;
+    let targetUsername = typeof username === "string" ? username.trim() : username;
     let dbProvider = null;
 
     if (providerId) {
@@ -50,9 +67,9 @@ export async function POST(request: NextRequest) {
       targetUsername = dbProvider.username;
     }
 
-    if (!targetUrl || !targetApiKey) {
+    if (!targetUrl || !targetApiKey || !REGEX.HTTP_URL.test(targetUrl) || !REGEX.API_KEY.test(targetApiKey)) {
       return NextResponse.json(
-        { error: "يرجى تحديد رابط المزود ومفتاح API" },
+        { error: "يرجى تحديد رابط مزود صحيح ومفتاح API صالح" },
         { status: 400 }
       );
     }

@@ -1,25 +1,186 @@
 import { z } from "zod";
 
-// ── Common field schemas ──
+// ── Centralized Regex Patterns ──
+export const REGEX = {
+  /** English letters, digits, underscores (3-30 chars) */
+  USERNAME: /^[a-zA-Z0-9_]{3,30}$/,
+  /** Standard RFC-like email format */
+  EMAIL: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
+  /** Password: 6-72 non-whitespace, non-control chars */
+  PASSWORD: /^[^\s\x00-\x1F\x7F]{6,72}$/,
+  /** Valid HTTP/HTTPS URL */
+  HTTP_URL:
+    /^https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?::\d{1,5})?(?:\/[^\s<>"']*)?$/i,
+  /** Positive integer ID or quantity (no leading zeros, up to 9 digits) */
+  POSITIVE_INT: /^[1-9]\d{0,8}$/,
+  /** Egyptian mobile wallet phone number: 11 digits starting with 010, 011, 012, or 015 */
+  EGYPT_PHONE: /^01[0125][0-9]{8}$/,
+  /** Vodafone Cash / transfer reference code (4-40 alphanumeric, _, -) */
+  TRANSACTION_REF: /^[a-zA-Z0-9_-]{4,40}$/,
+  /** Monetary amount (digits with optional up to 2 decimals) */
+  AMOUNT: /^(?:[1-9]\d{0,5})(?:\.\d{1,2})?$/,
+  /** Provider display name (Arabic/English letters, digits, spaces, . _ -) */
+  PROVIDER_NAME: /^[\p{L}\p{N}\s._-]{2,60}$/u,
+  /** External API key (8-128 safe chars) */
+  API_KEY: /^[a-zA-Z0-9._-]{8,128}$/,
+  /** Optional provider username */
+  PROVIDER_USERNAME: /^[a-zA-Z0-9._@-]{2,50}$/,
+  /** Markup percentage 0 - 500 */
+  MARKUP_PERCENT: /^(?:0|[1-9]\d{0,2})$/,
+  /** Safe search query (Arabic/English letters, digits, spaces, common URL/ID symbols) */
+  SEARCH_QUERY: /^[\p{L}\p{N}\s._:/@#+-]{0,80}$/u,
+  /** Comma-separated positive integer IDs for API v2 batch status */
+  ORDER_ID_LIST: /^[1-9]\d{0,8}(?:\s*,\s*[1-9]\d{0,8}){0,99}$/,
+  /** Supported API v2 actions */
+  API_V2_ACTION: /^(services|balance|add|status)$/,
+  /** Supported UI locales */
+  LOCALE: /^(ar|en)$/,
+} as const;
+
+/** Strips disallowed characters from search inputs cleanly */
+export function sanitizeSearchInput(value: string): string {
+  return value.replace(/[^\p{L}\p{N}\s._:/@#+-]/gu, "").slice(0, 80);
+}
+
+// ── Common Field Schemas ──
 export const emailSchema = z
   .string()
+  .trim()
   .min(1, "البريد الإلكتروني مطلوب")
-  .email("يرجى إدخال بريد إلكتروني صحيح");
+  .max(100, "البريد الإلكتروني طويل جداً")
+  .regex(REGEX.EMAIL, "يرجى إدخال بريد إلكتروني صحيح");
 
 export const passwordSchema = z
   .string()
-  .min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل");
+  .min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+  .max(72, "كلمة المرور يجب ألا تتجاوز 72 حرفاً")
+  .regex(
+    REGEX.PASSWORD,
+    "كلمة المرور لا يجب أن تحتوي على مسافات أو رموز غير صالحة"
+  );
 
 export const usernameSchema = z
   .string()
+  .trim()
   .min(3, "اسم المستخدم يجب أن يكون 3 أحرف على الأقل")
   .max(30, "اسم المستخدم يجب أن لا يتجاوز 30 حرفاً")
-  .regex(/^[a-zA-Z0-9_]+$/, "اسم المستخدم يجب أن يحتوي فقط على أحرف وأرقام إنجليزية");
+  .regex(
+    REGEX.USERNAME,
+    "اسم المستخدم يجب أن يحتوي فقط على أحرف إنجليزية وأرقام أو (_)"
+  );
 
-// ── Auth schemas ──
+export const loginIdentifierSchema = z
+  .string()
+  .trim()
+  .min(1, "يرجى إدخال اسم المستخدم أو البريد الإلكتروني")
+  .max(100, "المدخل طويل جداً")
+  .refine(
+    (val) => REGEX.EMAIL.test(val) || REGEX.USERNAME.test(val),
+    "يرجى إدخال اسم مستخدم صحيح (أحرف إنجليزية وأرقام) أو بريد إلكتروني صحيح"
+  );
+
+export const httpUrlSchema = z
+  .string()
+  .trim()
+  .min(1, "الرابط مطلوب")
+  .max(500, "الرابط طويل جداً")
+  .regex(
+    REGEX.HTTP_URL,
+    "يرجى إدخال رابط صحيح يبدأ بـ http:// أو https://"
+  );
+
+export const egyptPhoneSchema = z
+  .string()
+  .trim()
+  .regex(
+    REGEX.EGYPT_PHONE,
+    "رقم المحفظة غير صحيح — يجب أن يكون 11 رقماً ويبدأ بـ 010 أو 011 أو 012 أو 015"
+  );
+
+export const transactionRefSchema = z
+  .string()
+  .trim()
+  .regex(
+    REGEX.TRANSACTION_REF,
+    "رقم العملية المرجعي يجب أن يتكون من 4 إلى 40 حرفاً إنجليزياً أو رقماً بدون مسافات"
+  );
+
+export const depositAmountSchema = z
+  .union([z.number(), z.string()])
+  .transform((v) => String(v).trim())
+  .refine(
+    (v) => REGEX.AMOUNT.test(v),
+    "المبلغ غير صالح — أدخل أرقاماً صحيحة فقط"
+  )
+  .transform((v) => Number(v))
+  .refine((n) => n >= 10 && n <= 100000, "المبلغ يجب أن يكون بين 10 و 100,000 جنيه مصري");
+
+export const orderSchema = z.object({
+  serviceId: z
+    .union([z.number(), z.string()])
+    .transform((v) => String(v).trim())
+    .refine((v) => REGEX.POSITIVE_INT.test(v), "رقم الخدمة غير صالح")
+    .transform((v) => Number(v)),
+  link: httpUrlSchema,
+  quantity: z
+    .union([z.number(), z.string()])
+    .transform((v) => String(v).trim())
+    .refine(
+      (v) => REGEX.POSITIVE_INT.test(v),
+      "الكمية يجب أن تكون رقماً صحيحاً موجباً"
+    )
+    .transform((v) => Number(v)),
+});
+
+export const vodafoneDepositSchema = z.object({
+  amount: depositAmountSchema,
+  phone: egyptPhoneSchema,
+  transactionRef: transactionRefSchema,
+  amountInUsd: z.number().positive().optional(),
+});
+
+export const providerSchema = z.object({
+  id: z
+    .union([z.number(), z.string()])
+    .optional()
+    .nullable()
+    .refine(
+      (v) => v === undefined || v === null || REGEX.POSITIVE_INT.test(String(v).trim()),
+      "معرف المزود غير صالح"
+    ),
+  name: z
+    .string()
+    .trim()
+    .regex(
+      REGEX.PROVIDER_NAME,
+      "اسم المزود يجب أن يكون بين 2 و 60 حرفاً بدون رموز خاصة"
+    ),
+  url: httpUrlSchema,
+  apiKey: z
+    .string()
+    .trim()
+    .regex(
+      REGEX.API_KEY,
+      "مفتاح الـ API غير صالح (يجب أن يكون 8 إلى 128 حرفاً/رقماً بدون مسافات)"
+    ),
+  username: z
+    .string()
+    .trim()
+    .optional()
+    .nullable()
+    .refine(
+      (v) => !v || REGEX.PROVIDER_USERNAME.test(v),
+      "اسم المستخدم للمزود غير صالح"
+    ),
+});
+
+// ── Auth Schemas ──
 export const loginSchema = z.object({
-  email: z.string().min(1, "يرجى إدخال اسم المستخدم أو البريد الإلكتروني"),
-  password: z.string().min(1, "يرجى إدخال كلمة المرور"),
+  email: loginIdentifierSchema,
+  password: z
+    .string()
+    .min(1, "يرجى إدخال كلمة المرور")
+    .max(72, "كلمة المرور طويلة جداً"),
 });
 
 export const registerSchema = z
@@ -29,11 +190,14 @@ export const registerSchema = z
     password: passwordSchema,
     confirmPassword: z.string().optional(),
   })
-  .refine((data) => !data.confirmPassword || data.password === data.confirmPassword, {
-    message: "كلمات المرور غير متطابقة",
-    path: ["confirmPassword"],
-  });
+  .refine(
+    (data) => !data.confirmPassword || data.password === data.confirmPassword,
+    {
+      message: "كلمات المرور غير متطابقة",
+      path: ["confirmPassword"],
+    }
+  );
 
-// ── Type exports ──
+// ── Type Exports ──
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;

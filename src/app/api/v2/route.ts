@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SMMProviderClient } from "@/lib/provider-api";
+import { REGEX } from "@/lib/validators";
 
 async function parseBody(req: NextRequest): Promise<Record<string, any>> {
   const contentType = req.headers.get("content-type") || "";
@@ -54,6 +55,10 @@ export async function POST(req: NextRequest) {
     const action = params.action ? String(params.action).toLowerCase().trim() : "";
     const key = params.key ? String(params.key).trim() : "";
 
+    if (!REGEX.API_V2_ACTION.test(action)) {
+      return NextResponse.json({ error: "Incorrect action" }, { status: 400 });
+    }
+
     // 1. ACTION: SERVICES (Public list or authenticated)
     if (action === "services") {
       const services = await prisma.service.findMany({
@@ -80,8 +85,8 @@ export async function POST(req: NextRequest) {
     }
 
     // Require API Key for all remaining actions
-    if (!key) {
-      return NextResponse.json({ error: "API key is required" }, { status: 400 });
+    if (!key || !REGEX.API_KEY.test(key)) {
+      return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
     }
 
     const user = await prisma.user.findFirst({
@@ -102,16 +107,23 @@ export async function POST(req: NextRequest) {
 
     // 3. ACTION: ADD ORDER
     if (action === "add") {
-      const serviceId = parseInt(String(params.service), 10);
-      const link = String(params.link || "").trim();
-      const quantity = parseInt(String(params.quantity), 10);
+      const rawService = String(params.service ?? "").trim();
+      const link = String(params.link ?? "").trim();
+      const rawQuantity = String(params.quantity ?? "").trim();
 
-      if (!serviceId || !link || !quantity || quantity <= 0) {
+      if (
+        !REGEX.POSITIVE_INT.test(rawService) ||
+        !REGEX.HTTP_URL.test(link) ||
+        !REGEX.POSITIVE_INT.test(rawQuantity)
+      ) {
         return NextResponse.json(
-          { error: "Missing or invalid parameters (service, link, quantity)" },
+          { error: "Missing or invalid parameters (service, valid link, quantity)" },
           { status: 400 }
         );
       }
+
+      const serviceId = parseInt(rawService, 10);
+      const quantity = parseInt(rawQuantity, 10);
 
       const service = await prisma.service.findUnique({
         where: { id: serviceId },
@@ -187,7 +199,11 @@ export async function POST(req: NextRequest) {
     if (action === "status") {
       // Multiple orders check
       if (params.orders) {
-        const orderIds = String(params.orders)
+        const rawOrders = String(params.orders).trim();
+        if (!REGEX.ORDER_ID_LIST.test(rawOrders)) {
+          return NextResponse.json({ error: "Invalid orders parameter" }, { status: 400 });
+        }
+        const orderIds = rawOrders
           .split(",")
           .map((id) => parseInt(id.trim(), 10))
           .filter((id) => !isNaN(id));
@@ -219,10 +235,11 @@ export async function POST(req: NextRequest) {
       }
 
       // Single order check
-      const orderId = parseInt(String(params.order), 10);
-      if (!orderId) {
-        return NextResponse.json({ error: "Order ID is required" }, { status: 400 });
+      const rawOrderId = String(params.order ?? "").trim();
+      if (!REGEX.POSITIVE_INT.test(rawOrderId)) {
+        return NextResponse.json({ error: "Valid Order ID is required" }, { status: 400 });
       }
+      const orderId = parseInt(rawOrderId, 10);
 
       const order = await prisma.order.findFirst({
         where: {

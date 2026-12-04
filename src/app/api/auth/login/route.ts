@@ -27,18 +27,28 @@ async function findUserWithRetry(identifier: string, retries = 2) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const identifier = (body.email || body.username || "").trim().toLowerCase();
-    const password = body.password;
+    const rawIdentifier = (body.email || body.username || "").trim();
+    const rawPassword = body.password || "";
 
-    if (!identifier || !password) {
+    const validation = loginSchema.safeParse({
+      email: rawIdentifier,
+      password: rawPassword,
+    });
+
+    if (!validation.success) {
       return NextResponse.json(
         {
           success: false,
-          message: "يرجى إدخال اسم المستخدم أو البريد الإلكتروني وكلمة المرور",
+          message:
+            validation.error.issues[0]?.message ||
+            "يرجى إدخال اسم المستخدم أو البريد الإلكتروني وكلمة المرور بشكل صحيح",
         },
         { status: 400 }
       );
     }
+
+    const identifier = validation.data.email.toLowerCase();
+    const password = validation.data.password;
 
     // Find user by email OR username with auto-retry
     const user = await findUserWithRetry(identifier);

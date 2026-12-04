@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SMMProviderClient } from "@/lib/provider-api";
 import { getSessionFromRequest } from "@/lib/session";
+import { REGEX } from "@/lib/validators";
 
 function getUserIdFromRequest(request: NextRequest): string | null {
   return getSessionFromRequest(request)?.userId || null;
@@ -17,9 +18,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { providerId, url, apiKey, username } = body;
 
-    let targetUrl = url;
-    let targetApiKey = apiKey;
-    let targetUsername = username;
+    if (providerId !== undefined && providerId !== null && !REGEX.POSITIVE_INT.test(String(providerId).trim())) {
+      return NextResponse.json({ error: "معرف المزود غير صالح" }, { status: 400 });
+    }
+
+    let targetUrl = typeof url === "string" ? url.trim() : url;
+    let targetApiKey = typeof apiKey === "string" ? apiKey.trim() : apiKey;
+    let targetUsername = typeof username === "string" ? username.trim() : username;
 
     if (providerId) {
       const provider = await prisma.provider.findUnique({
@@ -33,9 +38,9 @@ export async function POST(request: NextRequest) {
       targetUsername = provider.username;
     }
 
-    if (!targetUrl || !targetApiKey) {
+    if (!targetUrl || !targetApiKey || !REGEX.HTTP_URL.test(targetUrl) || !REGEX.API_KEY.test(targetApiKey)) {
       return NextResponse.json(
-        { error: "يرجى تحديد رابط المزود ومفتاح API" },
+        { error: "يرجى إدخال رابط مزود صحيح ومفتاح API صالح" },
         { status: 400 }
       );
     }

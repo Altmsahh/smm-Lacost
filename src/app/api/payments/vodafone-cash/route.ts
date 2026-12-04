@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/session";
+import { vodafoneDepositSchema } from "@/lib/validators";
 
 export async function GET(request: NextRequest) {
   try {
@@ -32,29 +33,20 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { amount, phone, transactionRef, amountInUsd } = body;
+    const validation = vodafoneDepositSchema.safeParse(body);
 
-    // Validate fields
-    if (!amount || !phone || !transactionRef) {
+    if (!validation.success) {
       return NextResponse.json(
-        { error: "يرجى تعبئة كافة الحقول المطلوبة: المبلغ، رقم الهاتف، ورقم العملية" },
+        {
+          error:
+            validation.error.issues[0]?.message ||
+            "بيانات الإيداع غير صالحة، يرجى مراجعة المبلغ ورقم المحفظة ورقم العملية",
+        },
         { status: 400 }
       );
     }
 
-    if (typeof amount !== "number" || amount < 10) {
-      return NextResponse.json(
-        { error: "الحد الأدنى لمبلغ الإيداع هو 10 جنيه مصري" },
-        { status: 400 }
-      );
-    }
-
-    if (!/^01[0-9]{9}$/.test(phone)) {
-      return NextResponse.json(
-        { error: "رقم هاتف فودافون كاش غير صحيح. يجب أن يتكون من 11 رقماً ويبدأ بـ 01" },
-        { status: 400 }
-      );
-    }
+    const { amount, phone, transactionRef, amountInUsd } = validation.data;
 
     const user = await prisma.user.findUnique({
       where: { id: payload.userId },

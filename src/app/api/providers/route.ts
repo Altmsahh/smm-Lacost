@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionFromRequest } from "@/lib/session";
+import { providerSchema, REGEX } from "@/lib/validators";
 
 function getUserIdFromRequest(request: NextRequest): string | null {
   return getSessionFromRequest(request)?.userId || null;
@@ -45,33 +46,39 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { id, name, url, apiKey, username } = body;
+    const validation = providerSchema.safeParse(body);
 
-    if (!name || !url || !apiKey) {
+    if (!validation.success) {
       return NextResponse.json(
-        { error: "يرجى تعبئة كافة الحقول المطلوبة: اسم المزود، الرابط، ومفتاح API" },
+        {
+          error:
+            validation.error.issues[0]?.message ||
+            "يرجى تعبئة كافة الحقول المطلوبة بشكل صحيح",
+        },
         { status: 400 }
       );
     }
+
+    const { id, name, url, apiKey, username } = validation.data;
 
     let provider;
     if (id) {
       provider = await prisma.provider.update({
         where: { id: Number(id) },
         data: {
-          name: name.trim(),
-          url: url.trim(),
-          apiKey: apiKey.trim(),
-          username: username ? username.trim() : null,
+          name,
+          url,
+          apiKey,
+          username: username || null,
         },
       });
     } else {
       provider = await prisma.provider.create({
         data: {
-          name: name.trim(),
-          url: url.trim(),
-          apiKey: apiKey.trim(),
-          username: username ? username.trim() : null,
+          name,
+          url,
+          apiKey,
+          username: username || null,
         },
       });
     }
@@ -96,10 +103,10 @@ export async function DELETE(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const id = searchParams.get("id");
+    const id = searchParams.get("id")?.trim();
 
-    if (!id) {
-      return NextResponse.json({ error: "Missing provider id" }, { status: 400 });
+    if (!id || !REGEX.POSITIVE_INT.test(id)) {
+      return NextResponse.json({ error: "Invalid provider id" }, { status: 400 });
     }
 
     await prisma.provider.delete({

@@ -23,6 +23,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { providerSchema, REGEX } from "@/lib/validators";
 
 interface Provider {
   id: number;
@@ -145,8 +146,17 @@ export default function ApiAndProvidersPage() {
 
   const handleSaveProvider = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !url || !apiKey) {
-      setFormMsg({ type: "error", text: "يرجى ملء جميع الحقول الإجبارية: الاسم، الرابط، والمفتاح" });
+    const validation = providerSchema.safeParse({
+      name,
+      url,
+      apiKey,
+      username: username || null,
+    });
+    if (!validation.success) {
+      setFormMsg({
+        type: "error",
+        text: validation.error.issues[0]?.message || "يرجى التحقق من صحة البيانات المدخلة",
+      });
       return;
     }
 
@@ -678,6 +688,7 @@ export default function ApiAndProvidersPage() {
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
+                    maxLength={60}
                     placeholder="مثال: Lacost Main Provider"
                     className="w-full h-10 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400"
                     required
@@ -691,7 +702,9 @@ export default function ApiAndProvidersPage() {
                   <input
                     type="url"
                     value={url}
-                    onChange={(e) => setUrl(e.target.value)}
+                    onChange={(e) => setUrl(e.target.value.replace(/\s+/g, ""))}
+                    pattern="https?://.+"
+                    maxLength={500}
                     placeholder="https://lacost-smm.com/api/v2"
                     dir="ltr"
                     className="w-full h-10 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400 font-mono"
@@ -709,7 +722,9 @@ export default function ApiAndProvidersPage() {
                   <input
                     type="text"
                     value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
+                    onChange={(e) => setApiKey(e.target.value.replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 128))}
+                    minLength={8}
+                    maxLength={128}
                     placeholder="انسخ المفتاح من لوحة السيرفر الآخر"
                     dir="ltr"
                     className="w-full h-10 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400 font-mono"
@@ -724,7 +739,8 @@ export default function ApiAndProvidersPage() {
                   <input
                     type="text"
                     value={username}
-                    onChange={(e) => setUsername(e.target.value)}
+                    onChange={(e) => setUsername(e.target.value.replace(/[^a-zA-Z0-9._@-]/g, "").slice(0, 50))}
+                    maxLength={50}
                     placeholder="اتركه فارغاً إذا كان السيرفر لا يطلبه"
                     dir="ltr"
                     className="w-full h-10 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400"
@@ -747,7 +763,12 @@ export default function ApiAndProvidersPage() {
                     min="0"
                     max="500"
                     value={markupPercent}
-                    onChange={(e) => setMarkupPercent(e.target.value)}
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "").slice(0, 3);
+                      if (!digits || (REGEX.MARKUP_PERCENT.test(digits) && Number(digits) <= 500)) {
+                        setMarkupPercent(digits);
+                      }
+                    }}
                     className="w-full h-10 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm font-mono focus:outline-none focus:ring-1 focus:ring-[#00df82]"
                     placeholder="30"
                   />
