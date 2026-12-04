@@ -1,12 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SMMProviderClient, RemoteService } from "@/lib/provider-api";
-import { getSessionFromRequest } from "@/lib/session";
+import { authorizeCookieRequest } from "@/lib/server-session";
 import { REGEX } from "@/lib/validators";
-
-function getUserIdFromRequest(request: NextRequest): string | null {
-  return getSessionFromRequest(request)?.userId || null;
-}
 
 function slugify(text: string): string {
   return text
@@ -19,9 +15,9 @@ function slugify(text: string): string {
 
 export async function POST(request: NextRequest) {
   try {
-    const userId = getUserIdFromRequest(request);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await authorizeCookieRequest(request, "providers:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const body = await request.json();

@@ -1,18 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/session";
+import { authorizeCookieRequest } from "@/lib/server-session";
 import { vodafoneDepositSchema } from "@/lib/validators";
 
 export async function GET(request: NextRequest) {
   try {
-    const payload = getSessionFromRequest(request);
-    if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
+    const auth = await authorizeCookieRequest(request, "funds:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const transactions = await prisma.transaction.findMany({
       where: {
-        userId: payload.userId,
+        userId: auth.user.id,
         type: "deposit",
       },
       orderBy: { createdAt: "desc" },
@@ -27,10 +27,12 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const payload = getSessionFromRequest(request);
-    if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "جلسة الدخول غير صالحة، يرجى تسجيل الدخول أولاً" }, { status: 401 });
+    const auth = await authorizeCookieRequest(request, "funds:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
+
+    const user = auth.user;
 
     const body = await request.json();
     const validation = vodafoneDepositSchema.safeParse(body);
@@ -47,14 +49,6 @@ export async function POST(request: NextRequest) {
     }
 
     const { amount, phone, transactionRef, amountInUsd } = validation.data;
-
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
-    }
 
     // Determine credited amount in USD
     const creditAmount = amountInUsd && typeof amountInUsd === "number" && amountInUsd > 0

@@ -11,9 +11,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // التحقق من السيشن القصير المشفر من الكوكيز
+  // التحقق من صلاحيات الكوكيز المشفرة (تتحقق من التوكن وصلاحية dashboard:access)
   const rawSession = request.cookies.get(SESSION_COOKIE_NAME)?.value;
-  const isAuthenticated = Boolean(rawSession && verifySessionToken(rawSession));
+  const session = rawSession
+    ? verifySessionToken(rawSession, "dashboard:access")
+    : null;
+  const isAuthenticated = Boolean(session);
 
   if (isAuthenticated) {
     // المستخدم المسجل: توجيه الصفحة الرئيسية وصفحات الدخول/التسجيل إلى لوحة التحكم /home

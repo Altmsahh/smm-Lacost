@@ -14,7 +14,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
           credentials: "same-origin",
         });
         if (!active) return;
-        if (res.status === 401) {
+        if (res.status === 401 || res.status === 403) {
           localStorage.removeItem("auth_user");
           window.location.href = "/";
         }

@@ -1,22 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/session";
+import { authorizeCookieRequest } from "@/lib/server-session";
 import { SMMProviderClient } from "@/lib/provider-api";
 import { orderSchema } from "@/lib/validators";
 
-function getUserId(req: NextRequest): string | null {
-  return getSessionFromRequest(req)?.userId || null;
-}
-
 export async function GET(req: NextRequest) {
   try {
-    const userId = getUserId(req);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await authorizeCookieRequest(req, "orders:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const orders = await prisma.order.findMany({
-      where: { userId },
+      where: { userId: auth.user.id },
       orderBy: { createdAt: "desc" },
     });
 
@@ -29,10 +25,12 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const userId = getUserId(req);
-    if (!userId) {
-      return NextResponse.json({ error: "يرجى تسجيل الدخول أولاً" }, { status: 401 });
+    const auth = await authorizeCookieRequest(req, "orders:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
+
+    const user = auth.user;
 
     const body = await req.json();
     const validation = orderSchema.safeParse(body);
@@ -49,14 +47,6 @@ export async function POST(req: NextRequest) {
     }
 
     const { serviceId: svcId, link, quantity: qty } = validation.data;
-
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
-
-    if (!user) {
-      return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
-    }
 
     const service = await prisma.service.findUnique({
       where: { id: svcId },

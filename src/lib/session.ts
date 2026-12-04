@@ -16,69 +16,122 @@ const SESSION_KEY = crypto.createHash("sha256").update(SESSION_SECRET).digest();
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function encodePayload(userId: string, expSeconds: number): Buffer {
-  const expBuf = Buffer.allocUnsafe(4);
-  expBuf.writeUInt32BE(expSeconds >>> 0, 0);
+// ── Cookie Permission Flags (Bitmask) ──
+export const PERMISSION_BITS = {
+  "dashboard:access": 1 << 0,
+  "orders:manage": 1 << 1,
+  "funds:manage": 1 << 2,
+  "api:manage": 1 << 3,
+  "providers:manage": 1 << 4,
+  "admin:manage": 1 << 5,
+} as const;
+
+export type CookiePermission = keyof typeof PERMISSION_BITS;
+
+export const USER_DEFAULT_MASK =
+  PERMISSION_BITS["dashboard:access"] |
+  PERMISSION_BITS["orders:manage"] |
+  PERMISSION_BITS["funds:manage"] |
+  PERMISSION_BITS["api:manage"] |
+  PERMISSION_BITS["providers:manage"];
+
+export const ADMIN_MASK = USER_DEFAULT_MASK | PERMISSION_BITS["admin:manage"];
+
+export function getPermissionMaskForRole(role?: string | null): number {
+  return role === "admin" ? ADMIN_MASK : USER_DEFAULT_MASK;
+}
+
+export function hasPermissionBit(
+  mask: number,
+  required?: CookiePermission
+): boolean {
+  if (!required) return mask > 0;
+  const bit = PERMISSION_BITS[required];
+  return (mask & bit) === bit;
+}
+
+export interface VerifiedCookieSession {
+  userId: string;
+  permissionMask: number;
+  hasPermission: (perm: CookiePermission) => boolean;
+}
+
+function encodePayload(
+  userId: string,
+  permissionMask: number,
+  expSeconds: number
+): Buffer {
+  const metaBuf = Buffer.allocUnsafe(6);
+  metaBuf.writeUInt16BE(permissionMask & 0xffff, 0);
+  metaBuf.writeUInt32BE(expSeconds >>> 0, 2);
 
   if (UUID_REGEX.test(userId)) {
     const uuidHex = userId.replace(/-/g, "");
     const uuidBuf = Buffer.from(uuidHex, "hex"); // 16 bytes
-    return Buffer.concat([Buffer.from([0x01]), uuidBuf, expBuf]); // 21 bytes
+    return Buffer.concat([Buffer.from([0x03]), uuidBuf, metaBuf]); // 23 bytes
   }
 
   const idBuf = Buffer.from(userId, "utf8");
-  return Buffer.concat([Buffer.from([0x02]), expBuf, idBuf]);
+  return Buffer.concat([Buffer.from([0x04]), metaBuf, idBuf]);
 }
 
-function decodePayload(buf: Buffer): { userId: string; exp: number } | null {
-  if (buf.length < 6) return null;
+function decodePayload(
+  buf: Buffer
+): { userId: string; permissionMask: number; exp: number } | null {
+  if (buf.length < 8) return null;
   const version = buf[0];
 
-  if (version === 0x01) {
-    if (buf.length !== 21) return null;
+  if (version === 0x03) {
+    if (buf.length !== 23) return null;
     const hex = buf.subarray(1, 17).toString("hex");
     const userId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
-    const exp = buf.readUInt32BE(17);
-    return { userId, exp };
+    const permissionMask = buf.readUInt16BE(17);
+    const exp = buf.readUInt32BE(19);
+    return { userId, permissionMask, exp };
   }
 
-  if (version === 0x02) {
-    const exp = buf.readUInt32BE(1);
-    const userId = buf.subarray(5).toString("utf8");
+  if (version === 0x04) {
+    const permissionMask = buf.readUInt16BE(1);
+    const exp = buf.readUInt32BE(3);
+    const userId = buf.subarray(7).toString("utf8");
     if (!userId) return null;
-    return { userId, exp };
+    return { userId, permissionMask, exp };
   }
 
   return null;
 }
 
 /**
- * Creates a compact, opaque AES-256-GCM encrypted session token containing ONLY userId and expiry.
- * No role, email, or readable JWT claims are exposed.
+ * Creates a compact, opaque AES-256-GCM encrypted session cookie containing
+ * userId, permission bitmask, and expiry (no plain role/email/JWT claims).
  */
 export function createSessionToken(
   userId: string,
+  permissionMask: number = USER_DEFAULT_MASK,
   ttlSeconds: number = SESSION_TTL_SECONDS
 ): string {
   const expSeconds = Math.floor(Date.now() / 1000) + ttlSeconds;
-  const plain = encodePayload(userId, expSeconds);
+  const plain = encodePayload(userId, permissionMask, expSeconds);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", SESSION_KEY, iv);
   const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
   const tag = cipher.getAuthTag();
 
-  // 12B IV + encrypted + 16B GCM tag -> ~66 char base64url string
+  // 12B IV + 23B encrypted + 16B GCM tag = 51 bytes (~68 base64url chars)
   return Buffer.concat([iv, encrypted, tag]).toString("base64url");
 }
 
 /**
- * Verifies and decrypts a compact session token. Returns { userId } or null.
+ * Verifies and decrypts the session cookie, and optionally validates a required permission.
  */
-export function verifySessionToken(token: string): { userId: string } | null {
+export function verifySessionToken(
+  token: string,
+  requiredPermission?: CookiePermission
+): VerifiedCookieSession | null {
   try {
     if (!token || typeof token !== "string") return null;
     const raw = Buffer.from(token.trim(), "base64url");
-    if (raw.length < 12 + 6 + 16) return null;
+    if (raw.length < 12 + 8 + 16) return null;
 
     const iv = raw.subarray(0, 12);
     const tag = raw.subarray(raw.length - 16);
@@ -94,52 +147,64 @@ export function verifySessionToken(token: string): { userId: string } | null {
     const nowSec = Math.floor(Date.now() / 1000);
     if (decoded.exp <= nowSec) return null;
 
-    return { userId: decoded.userId };
+    if (!hasPermissionBit(decoded.permissionMask, requiredPermission)) {
+      return null;
+    }
+
+    return {
+      userId: decoded.userId,
+      permissionMask: decoded.permissionMask,
+      hasPermission: (perm: CookiePermission) =>
+        hasPermissionBit(decoded.permissionMask, perm),
+    };
   } catch {
     return null;
   }
 }
 
 /**
- * Extracts and verifies the session from an incoming NextRequest or Request.
+ * Extracts raw session cookie value from NextRequest or Request.
  */
-export function getSessionFromRequest(
-  req: NextRequest | Request
-): { userId: string } | null {
-  let token: string | undefined;
-
+export function extractSessionCookie(req: NextRequest | Request): string | null {
   if ("cookies" in req && typeof req.cookies?.get === "function") {
-    token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    const cookieVal = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+    if (cookieVal) return cookieVal;
   }
 
-  if (!token) {
-    const cookieHeader = req.headers.get("cookie");
-    if (cookieHeader) {
-      const match = cookieHeader.match(
-        new RegExp(`(?:^|;\\s*)${SESSION_COOKIE_NAME}=([^;]*)`)
-      );
-      if (match) {
-        token = decodeURIComponent(match[1]);
-      }
+  const cookieHeader = req.headers.get("cookie");
+  if (cookieHeader) {
+    const match = cookieHeader.match(
+      new RegExp(`(?:^|;\\s*)${SESSION_COOKIE_NAME}=([^;]*)`)
+    );
+    if (match?.[1]) {
+      return decodeURIComponent(match[1]);
     }
   }
 
-  if (!token) {
-    const authHeader = req.headers.get("authorization");
-    if (authHeader?.startsWith("Bearer ")) {
-      token = authHeader.substring(7).trim();
-    }
-  }
-
-  if (!token) return null;
-  return verifySessionToken(token);
+  return null;
 }
 
 /**
- * Sets the short HttpOnly session cookie and clears legacy JWT cookies.
+ * Verifies the session cookie on an incoming request and checks required permission.
  */
-export function setSessionCookie(response: NextResponse, userId: string): string {
-  const sessionToken = createSessionToken(userId);
+export function getSessionFromRequest(
+  req: NextRequest | Request,
+  requiredPermission?: CookiePermission
+): VerifiedCookieSession | null {
+  const token = extractSessionCookie(req);
+  if (!token) return null;
+  return verifySessionToken(token, requiredPermission);
+}
+
+/**
+ * Sets the short HttpOnly session cookie with encrypted permission bitmask.
+ */
+export function setSessionCookie(
+  response: NextResponse,
+  userId: string,
+  permissionMask: number = USER_DEFAULT_MASK
+): string {
+  const sessionToken = createSessionToken(userId, permissionMask);
   response.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

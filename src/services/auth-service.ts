@@ -79,7 +79,7 @@ export const authService = {
       const res = await fetch("/api/auth/me", {
         credentials: "same-origin",
       });
-      if (res.status === 401) {
+      if (res.status === 401 || res.status === 403) {
         if (typeof window !== "undefined") {
           localStorage.removeItem("auth_user");
           localStorage.removeItem("auth_token");

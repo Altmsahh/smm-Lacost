@@ -2,16 +2,16 @@ import { notFound } from "next/navigation";
 import DashboardSidebar from "@/components/dashboard/Sidebar";
 import TopNavbar from "@/components/dashboard/TopNavbar";
 import AuthGuard from "@/components/dashboard/AuthGuard";
-import { getSessionFromCookies } from "@/lib/server-session";
+import { authorizeServerCookies } from "@/lib/server-session";
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const session = await getSessionFromCookies();
+  const authorizedUser = await authorizeServerCookies("dashboard:access");
 
-  if (!session?.userId) {
+  if (!authorizedUser) {
     notFound();
   }
 

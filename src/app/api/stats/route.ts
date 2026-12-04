@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/session";
-
-function getUserId(req: NextRequest): string | null {
-  return getSessionFromRequest(req)?.userId || null;
-}
+import { authorizeCookieRequest } from "@/lib/server-session";
 
 export async function GET(req: NextRequest) {
   try {
-    const userId = getUserId(req);
+    const auth = await authorizeCookieRequest(req, "dashboard:access");
+    if (!auth.authorized) {
+      return auth.response;
+    }
+
+    const userId = auth.user.id;
 
     // Global server counts across all users
     const totalServerOrders = await prisma.order.count();
@@ -16,31 +17,24 @@ export async function GET(req: NextRequest) {
     const totalCompletedServer = await prisma.order.count({ where: { status: "completed" } });
 
     // User personal stats
-    let userActiveOrders = 0;
-    let userCompletedOrders = 0;
-    let userTotalSpent = 0;
-    let userTotalOrders = 0;
-
-    if (userId) {
-      userTotalOrders = await prisma.order.count({ where: { userId } });
-      userActiveOrders = await prisma.order.count({
-        where: {
-          userId,
-          status: { in: ["pending", "in_progress"] },
-        },
-      });
-      userCompletedOrders = await prisma.order.count({
-        where: {
-          userId,
-          status: "completed",
-        },
-      });
-      const spentAgg = await prisma.order.aggregate({
-        where: { userId },
-        _sum: { charge: true },
-      });
-      userTotalSpent = spentAgg._sum.charge ?? 0;
-    }
+    const userTotalOrders = await prisma.order.count({ where: { userId } });
+    const userActiveOrders = await prisma.order.count({
+      where: {
+        userId,
+        status: { in: ["pending", "in_progress"] },
+      },
+    });
+    const userCompletedOrders = await prisma.order.count({
+      where: {
+        userId,
+        status: "completed",
+      },
+    });
+    const spentAgg = await prisma.order.aggregate({
+      where: { userId },
+      _sum: { charge: true },
+    });
+    const userTotalSpent = spentAgg._sum.charge ?? 0;
 
     return NextResponse.json({
       success: true,
@@ -62,4 +56,3 @@ export async function GET(req: NextRequest) {
     );
   }
 }
-

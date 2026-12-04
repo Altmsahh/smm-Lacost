@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getSessionFromRequest } from "@/lib/session";
+import { authorizeCookieRequest } from "@/lib/server-session";
 import { providerSchema, REGEX } from "@/lib/validators";
-
-function getUserIdFromRequest(request: NextRequest): string | null {
-  return getSessionFromRequest(request)?.userId || null;
-}
 
 // GET all providers
 export async function GET(request: NextRequest) {
   try {
-    const userId = getUserIdFromRequest(request);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await authorizeCookieRequest(request, "providers:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const providers = await prisma.provider.findMany({
@@ -40,9 +36,9 @@ export async function GET(request: NextRequest) {
 // POST create or update provider
 export async function POST(request: NextRequest) {
   try {
-    const userId = getUserIdFromRequest(request);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await authorizeCookieRequest(request, "providers:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const body = await request.json();
@@ -97,9 +93,9 @@ export async function POST(request: NextRequest) {
 // DELETE provider
 export async function DELETE(request: NextRequest) {
   try {
-    const userId = getUserIdFromRequest(request);
-    if (!userId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const auth = await authorizeCookieRequest(request, "providers:manage");
+    if (!auth.authorized) {
+      return auth.response;
     }
 
     const { searchParams } = new URL(request.url);

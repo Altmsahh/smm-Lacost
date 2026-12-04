@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
-import { setSessionCookie } from "@/lib/session";
+import { setSessionCookie, getPermissionMaskForRole } from "@/lib/session";
 import { registerSchema } from "@/lib/validators";
 
 // Helper to check user existence with retry for Neon serverless wakeups
@@ -108,8 +108,8 @@ export async function POST(req: Request) {
       { status: 201 }
     );
 
-    // Set short opaque HttpOnly session cookie (no role, no JWT)
-    setSessionCookie(response, newUser.id);
+    // Set short opaque HttpOnly session cookie with encrypted permission bitmask
+    setSessionCookie(response, newUser.id, getPermissionMaskForRole("user"));
 
     return response;
   } catch (error: any) {
