@@ -16,7 +16,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
         if (!active) return;
         if (res.status === 401) {
           localStorage.removeItem("auth_user");
-          window.location.href = "/login";
+          window.location.href = "/";
         }
       } catch {
         // Ignore transient network errors; server layout & proxy guard routes

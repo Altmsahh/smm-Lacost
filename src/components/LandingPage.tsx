@@ -3,7 +3,6 @@
 import { useTranslations } from "next-intl";
 import { motion } from "framer-motion";
 import { Zap, ShieldCheck, Globe, UserPlus, LogIn } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import Image from "next/image";
 import Header from "@/components/Header/Header";
@@ -109,24 +108,19 @@ export default function LandingPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.35, duration: 0.6 }}
           >
-            <Link href="/login">
-              <Button
-                size="lg"
-                className="gap-2 bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold rounded-xl px-7 h-12 shadow-lg shadow-[#00df82]/30 cursor-pointer"
-              >
-                <LogIn className="h-4 w-4" />
-                تسجيل الدخول
-              </Button>
+            <Link
+              href="/login"
+              className="inline-flex items-center justify-center gap-2 bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold rounded-xl px-7 h-12 shadow-lg shadow-[#00df82]/30 cursor-pointer transition-all text-sm"
+            >
+              <LogIn className="h-4 w-4" />
+              <span>تسجيل الدخول</span>
             </Link>
-            <Link href="/register">
-              <Button
-                size="lg"
-                variant="outline"
-                className="gap-2 border-[#00df82]/40 bg-emerald-950/30 hover:bg-emerald-950/60 text-[#00df82] font-bold rounded-xl px-7 h-12 cursor-pointer"
-              >
-                <UserPlus className="h-4 w-4" />
-                إنشاء حساب جديد
-              </Button>
+            <Link
+              href="/register"
+              className="inline-flex items-center justify-center gap-2 border border-[#00df82]/40 bg-emerald-950/30 hover:bg-emerald-950/60 text-[#00df82] font-bold rounded-xl px-7 h-12 cursor-pointer transition-all text-sm"
+            >
+              <UserPlus className="h-4 w-4" />
+              <span>إنشاء حساب جديد</span>
             </Link>
           </motion.div>
         </div>

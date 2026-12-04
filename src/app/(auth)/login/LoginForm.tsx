@@ -9,7 +9,6 @@ import { toast } from "react-toastify";
 import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { loginSchema, type LoginFormData } from "@/lib/validators";
-import { authService } from "@/services";
 
 const LoginForm = () => {
   const tAuth = useTranslations("auth");
@@ -17,9 +16,21 @@ const LoginForm = () => {
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    if (authService.isAuthenticated()) {
-      window.location.href = "/home";
-    }
+    let active = true;
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) {
+          window.location.href = "/home";
+        } else if (res.status === 401) {
+          localStorage.removeItem("auth_user");
+          localStorage.removeItem("auth_token");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const {
@@ -38,6 +49,7 @@ const LoginForm = () => {
     try {
       const rawRes = await fetch("/api/auth/login", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: data.email.trim(),

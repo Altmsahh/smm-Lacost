@@ -1,18 +1,20 @@
 import React from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import LoginForm from './LoginForm'
 
 function LoginPage() {
     return (
         <section className='my-8 flex items-center justify-center px-4 min-h-[80vh]'>
             <div className='mx-auto bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-10 w-full max-w-md shadow-2xl'>
-                <div className='flex flex-col items-center justify-center gap-3 mb-6'>
-                    <div className='relative size-20 rounded-[22px] p-1 border border-zinc-700/80 bg-gradient-to-br from-zinc-800 to-zinc-950 shadow-2xl ring-1 ring-white/10'>
+                <Link href="/" className='flex flex-col items-center justify-center gap-3 mb-6 group'>
+                    <div className='relative size-20 rounded-[22px] p-1 border border-zinc-700/80 bg-gradient-to-br from-zinc-800 to-zinc-950 shadow-2xl ring-1 ring-white/10 group-hover:border-[#00df82]/60 transition-colors'>
                         <div className="relative w-full h-full rounded-[18px] overflow-hidden flex items-center justify-center">
                             <Image
                                 src="/logo-new.png"
                                 alt="SMM Lacost Logo"
                                 fill
+                                sizes="80px"
                                 className="object-contain p-1"
                                 priority
                             />
@@ -26,7 +28,7 @@ function LoginPage() {
                             Luxury Social Growth
                         </p>
                     </div>
-                </div>
+                </Link>
 
                 <LoginForm />
             </div>

@@ -9,7 +9,6 @@ import { toast } from "react-toastify";
 import { User, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { registerSchema, type RegisterFormData } from "@/lib/validators";
-import { authService } from "@/services";
 
 const RegisterForm = () => {
   const tAuth = useTranslations("auth");
@@ -18,9 +17,21 @@ const RegisterForm = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
-    if (authService.isAuthenticated()) {
-      window.location.href = "/home";
-    }
+    let active = true;
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then((res) => {
+        if (!active) return;
+        if (res.ok) {
+          window.location.href = "/home";
+        } else if (res.status === 401) {
+          localStorage.removeItem("auth_user");
+          localStorage.removeItem("auth_token");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   const {
@@ -42,6 +53,7 @@ const RegisterForm = () => {
       // Call register API directly with fetch to avoid any axios wrapping issues
       const rawRes = await fetch("/api/auth/register", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           username: data.username.trim(),
