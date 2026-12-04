@@ -4,14 +4,14 @@ export interface User {
   username: string;
   email: string;
   balance: number;
-  role: "user" | "admin";
+  role?: "user" | "admin";
   status: "active" | "suspended" | "banned";
   createdAt: string;
 }
 
 export interface AuthResponse {
   user: User;
-  token: string;
+  token?: string;
 }
 
 // ── Services ──

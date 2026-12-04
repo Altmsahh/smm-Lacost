@@ -1,14 +1,10 @@
-import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { verifyToken } from "@/lib/jwt";
+import { getSessionFromCookies } from "@/lib/session";
 
 export default async function RootPage() {
-  const cookieStore = await cookies();
-  const token =
-    cookieStore.get("auth_token")?.value ||
-    cookieStore.get("token")?.value;
+  const session = await getSessionFromCookies();
 
-  if (token && verifyToken(token)) {
+  if (session?.userId) {
     redirect("/home");
   }
 

@@ -1,16 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { getSessionFromRequest } from "@/lib/session";
 
 function getUserIdFromRequest(request: NextRequest): string | null {
-  const authHeader = request.headers.get("authorization");
-  const cookieToken =
-    request.cookies.get("auth_token")?.value ||
-    request.cookies.get("token")?.value;
-  const token = authHeader?.replace("Bearer ", "") || cookieToken;
-  if (!token) return null;
-  const payload = verifyToken(token);
-  return payload?.userId || null;
+  return getSessionFromRequest(request)?.userId || null;
 }
 
 // GET all providers

@@ -281,12 +281,11 @@ export default function NewOrderPage() {
     setOrderError(null);
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/orders", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           serviceId: currentService.id,

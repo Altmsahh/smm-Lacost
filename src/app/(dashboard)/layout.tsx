@@ -1,21 +1,17 @@
-import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import DashboardSidebar from "@/components/dashboard/Sidebar";
 import TopNavbar from "@/components/dashboard/TopNavbar";
 import AuthGuard from "@/components/dashboard/AuthGuard";
-import { verifyToken } from "@/lib/jwt";
+import { getSessionFromCookies } from "@/lib/session";
 
 export default async function DashboardLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const token =
-    cookieStore.get("auth_token")?.value ||
-    cookieStore.get("token")?.value;
+  const session = await getSessionFromCookies();
 
-  if (!token || !verifyToken(token)) {
+  if (!session?.userId) {
     notFound();
   }
 

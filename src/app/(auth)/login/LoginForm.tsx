@@ -51,18 +51,12 @@ const LoginForm = () => {
         return;
       }
 
-      const token = json.token || json.data?.token;
       const user = json.user || json.data?.user;
 
-      if (token) {
-        localStorage.setItem("auth_token", token);
-        const isHttps = window.location.protocol === "https:";
-        const secureAttr = isHttps ? "; Secure" : "";
-        document.cookie = `auth_token=${token}; path=/; max-age=604800; SameSite=Lax${secureAttr}`;
-        document.cookie = `token=${token}; path=/; max-age=604800; SameSite=Lax${secureAttr}`;
-      }
+      localStorage.removeItem("auth_token");
       if (user) {
-        localStorage.setItem("auth_user", JSON.stringify(user));
+        const { role: _ignoredRole, ...safeUser } = user;
+        localStorage.setItem("auth_user", JSON.stringify(safeUser));
       }
 
       toast.success(tAuth("loginSuccess") || "تم تسجيل الدخول بنجاح");

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
-import { signToken } from "@/lib/jwt";
+import { setSessionCookie } from "@/lib/session";
 import { registerSchema } from "@/lib/validators";
 
 // Helper to check user existence with retry for Neon serverless wakeups
@@ -34,7 +34,6 @@ async function createUserWithRetry(data: any, retries = 2) {
         username: true,
         email: true,
         balance: true,
-        role: true,
         status: true,
         createdAt: true,
       },
@@ -97,43 +96,20 @@ export async function POST(req: Request) {
       status: "active",
     });
 
-    // Generate JWT
-    const token = signToken({
-      userId: newUser.id,
-      username: newUser.username,
-      email: newUser.email,
-      role: newUser.role,
-    });
-
     const response = NextResponse.json(
       {
         success: true,
         message: "Account created successfully",
-        token,
         user: newUser,
         data: {
-          token,
           user: newUser,
         },
       },
       { status: 201 }
     );
 
-    // Set cookie for middleware
-    response.cookies.set("auth_token", token, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 7 * 24 * 60 * 60,
-      path: "/",
-      sameSite: "lax",
-    });
-    response.cookies.set("token", token, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 7 * 24 * 60 * 60,
-      path: "/",
-      sameSite: "lax",
-    });
+    // Set short opaque HttpOnly session cookie (no role, no JWT)
+    setSessionCookie(response, newUser.id);
 
     return response;
   } catch (error: any) {

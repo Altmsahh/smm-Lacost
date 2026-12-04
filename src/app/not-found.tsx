@@ -12,11 +12,19 @@ export default function NotFound() {
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    let active = true;
     setMounted(true);
-    const hasCookie =
-      typeof document !== "undefined" &&
-      /(?:^|;\s*)(?:auth_token|token)=([^;]+)/.test(document.cookie);
-    setIsAuthenticated(authService.isAuthenticated() || hasCookie);
+    setIsAuthenticated(authService.isAuthenticated());
+
+    fetch("/api/auth/me", { credentials: "same-origin" })
+      .then((res) => {
+        if (active) setIsAuthenticated(res.ok);
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (

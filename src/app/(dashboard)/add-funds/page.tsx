@@ -57,9 +57,8 @@ export default function AddFundsPage() {
   const fetchHistory = async () => {
     setLoadingHistory(true);
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/payments/vodafone-cash", {
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "same-origin",
       });
       const data = await res.json();
       if (data.success && Array.isArray(data.data)) {
@@ -119,12 +118,11 @@ export default function AddFundsPage() {
     setSuccessMsg(null);
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/payments/vodafone-cash", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           amount: numAmount,

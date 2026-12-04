@@ -1,20 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { getSessionFromRequest } from "@/lib/session";
 
 export async function GET(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("authorization");
-    const cookieToken =
-      request.cookies.get("auth_token")?.value ||
-      request.cookies.get("token")?.value;
-    const token = authHeader?.replace("Bearer ", "") || cookieToken;
-
-    if (!token) {
-      return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
-    }
-
-    const payload = verifyToken(token);
+    const payload = getSessionFromRequest(request);
     if (!payload || !payload.userId) {
       return NextResponse.json({ error: "غير مصرح" }, { status: 401 });
     }
@@ -36,19 +26,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const authHeader = request.headers.get("authorization");
-    const cookieToken =
-      request.cookies.get("auth_token")?.value ||
-      request.cookies.get("token")?.value;
-    const token = authHeader?.replace("Bearer ", "") || cookieToken;
-
-    if (!token) {
-      return NextResponse.json({ error: "غير مصرح، يرجى تسجيل الدخول أولاً" }, { status: 401 });
-    }
-
-    const payload = verifyToken(token);
+    const payload = getSessionFromRequest(request);
     if (!payload || !payload.userId) {
-      return NextResponse.json({ error: "جلسة الدخول غير صالحة" }, { status: 401 });
+      return NextResponse.json({ error: "جلسة الدخول غير صالحة، يرجى تسجيل الدخول أولاً" }, { status: 401 });
     }
 
     const body = await request.json();

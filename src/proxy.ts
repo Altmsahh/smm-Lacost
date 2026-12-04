@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { verifyToken } from "@/lib/jwt";
+import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -11,11 +11,9 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // التحقق من صلاحية توكن الجلسة من الكوكيز
-  const rawToken =
-    request.cookies.get("auth_token")?.value ||
-    request.cookies.get("token")?.value;
-  const isAuthenticated = Boolean(rawToken && verifyToken(rawToken));
+  // التحقق من السيشن القصير المشفر من الكوكيز
+  const rawSession = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const isAuthenticated = Boolean(rawSession && verifySessionToken(rawSession));
 
   if (isAuthenticated) {
     // المستخدم المسجل: توجيه الصفحات الرئيسية أو الدخول/التسجيل إلى /home

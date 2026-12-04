@@ -80,9 +80,8 @@ export default function ApiAndProvidersPage() {
   // Fetch my API Key
   const fetchMyApiKey = async () => {
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/auth/api-key", {
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "same-origin",
       });
       const data = await res.json();
       if (data.success && data.apiKey) {
@@ -98,10 +97,9 @@ export default function ApiAndProvidersPage() {
     if (!confirm("هل أنت متأكد من إنشاء مفتاح API جديد؟ سيتوقف المفتاح القديم فوراً.")) return;
     setGeneratingKey(true);
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/auth/api-key", {
         method: "POST",
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "same-origin",
       });
       const data = await res.json();
       if (data.success && data.apiKey) {
@@ -117,9 +115,8 @@ export default function ApiAndProvidersPage() {
   // Fetch connected providers
   const fetchProviders = async () => {
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/providers", {
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "same-origin",
       });
       const data = await res.json();
       if (data.success) {
@@ -157,12 +154,11 @@ export default function ApiAndProvidersPage() {
     setFormMsg(null);
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/providers", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           name,
@@ -194,12 +190,11 @@ export default function ApiAndProvidersPage() {
   const handleCheckBalance = async (providerId: number) => {
     setCheckingBalanceId(providerId);
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/providers/balance", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ providerId }),
       });
@@ -218,10 +213,9 @@ export default function ApiAndProvidersPage() {
   const handleDeleteProvider = async (id: number) => {
     if (!confirm("هل أنت متأكد من حذف هذا المزود؟")) return;
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       await fetch(`/api/providers?id=${id}`, {
         method: "DELETE",
-        headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        credentials: "same-origin",
       });
       fetchProviders();
     } catch (err) {
@@ -235,12 +229,11 @@ export default function ApiAndProvidersPage() {
     setPreviewServices([]);
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/providers/sync", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           providerId,
@@ -271,12 +264,11 @@ export default function ApiAndProvidersPage() {
     setSyncResultMsg(null);
 
     try {
-      const token = typeof window !== "undefined" ? localStorage.getItem("auth_token") : null;
       const res = await fetch("/api/providers/sync", {
         method: "POST",
+        credentials: "same-origin",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({
           providerId,

@@ -85,12 +85,8 @@ export default function HomePage() {
 
     const fetchStats = async () => {
       try {
-        const token =
-          typeof window !== "undefined"
-            ? localStorage.getItem("auth_token")
-            : null;
         const res = await fetch("/api/stats", {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: "same-origin",
         });
         const json = await res.json();
         if (json.success && json.data) {

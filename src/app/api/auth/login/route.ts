@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
-import { signToken } from "@/lib/jwt";
+import { setSessionCookie } from "@/lib/session";
 import { loginSchema } from "@/lib/validators";
 
 // Helper to retry database queries if Neon serverless DB is waking up
@@ -75,20 +75,11 @@ export async function POST(req: Request) {
       );
     }
 
-    // Generate JWT
-    const token = signToken({
-      userId: user.id,
-      username: user.username,
-      email: user.email,
-      role: user.role,
-    });
-
     const userData = {
       id: user.id,
       username: user.username,
       email: user.email,
       balance: user.balance,
-      role: user.role,
       status: user.status,
       createdAt: user.createdAt,
     };
@@ -97,31 +88,16 @@ export async function POST(req: Request) {
       {
         success: true,
         message: "Login successful",
-        token,
         user: userData,
         data: {
-          token,
           user: userData,
         },
       },
       { status: 200 }
     );
 
-    // Set auth cookie
-    response.cookies.set("auth_token", token, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 7 * 24 * 60 * 60,
-      path: "/",
-      sameSite: "lax",
-    });
-    response.cookies.set("token", token, {
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      maxAge: 7 * 24 * 60 * 60,
-      path: "/",
-      sameSite: "lax",
-    });
+    // Set short opaque HttpOnly session cookie (no role, no JWT)
+    setSessionCookie(response, user.id);
 
     return response;
   } catch (error: any) {

@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import prisma from "@/lib/prisma";
-import { verifyToken } from "@/lib/jwt";
+import { getSessionFromCookies, getSessionFromRequest } from "@/lib/session";
 
 // Helper to retry database queries if Neon serverless DB is waking up
 async function findUserWithRetry(userId: string, retries = 2): Promise<any> {
@@ -13,7 +12,6 @@ async function findUserWithRetry(userId: string, retries = 2): Promise<any> {
         username: true,
         email: true,
         balance: true,
-        role: true,
         status: true,
         createdAt: true,
       },
@@ -29,51 +27,16 @@ async function findUserWithRetry(userId: string, retries = 2): Promise<any> {
 
 export async function GET(req: Request) {
   try {
-    let token: string | undefined;
+    const session = getSessionFromRequest(req) || (await getSessionFromCookies());
 
-    // Check header
-    const authHeader = req.headers.get("authorization");
-    if (authHeader?.startsWith("Bearer ")) {
-      token = authHeader.substring(7);
-    }
-
-    // Check cookie if header not present
-    if (!token) {
-      const cookieStore = await cookies();
-      token = cookieStore.get("auth_token")?.value || cookieStore.get("token")?.value;
-    }
-
-    if (!token) {
+    if (!session || !session.userId) {
       return NextResponse.json(
         { success: false, message: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    const payload = verifyToken(token);
-    if (!payload || !payload.userId) {
-      return NextResponse.json(
-        { success: false, message: "Invalid or expired token" },
-        { status: 401 }
-      );
-    }
-
-    let user = null;
-    try {
-      user = await findUserWithRetry(payload.userId);
-    } catch (dbError) {
-      console.warn("Neon DB query warning in /api/auth/me, falling back to payload:", dbError);
-      // Fallback from verified JWT token payload if DB is temporarily unreachable
-      user = {
-        id: payload.userId,
-        username: payload.username || (payload.email ? payload.email.split("@")[0] : "User"),
-        email: payload.email || "",
-        balance: 0,
-        role: payload.role || "user",
-        status: "active",
-        createdAt: new Date().toISOString(),
-      };
-    }
+    const user = await findUserWithRetry(session.userId);
 
     if (!user) {
       return NextResponse.json(
@@ -95,5 +58,3 @@ export async function GET(req: Request) {
     );
   }
 }
-
-
