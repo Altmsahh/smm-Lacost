@@ -15,6 +15,9 @@ import {
   Globe,
   Server,
   Hash,
+  Layers,
+  SlidersHorizontal,
+  DollarSign,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sanitizeSearchInput } from "@/lib/validators";
@@ -59,12 +62,24 @@ interface AdminOrder {
     id: number;
     name: string;
     rate: number;
+    providerId?: number | null;
     providerServiceId?: number | null;
     provider?: {
       id: number;
       name: string;
     } | null;
   } | null;
+}
+
+interface FilterProviderOption {
+  id: number;
+  name: string;
+}
+
+interface FilterServiceOption {
+  id: number;
+  name: string;
+  providerId: number | null;
 }
 
 const statusNavTabs: Array<{ key: "all" | OrderStatus; label: string }> = [
@@ -134,19 +149,29 @@ export default function AdminOrdersManager({
 }) {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
+  const [providerOptions, setProviderOptions] = useState<FilterProviderOption[]>([]);
+  const [serviceOptions, setServiceOptions] = useState<FilterServiceOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [searchBy, setSearchBy] = useState<SearchField>("all");
   const [statusFilter, setStatusFilter] = useState<string>(
     mode === "cancel" ? "pending" : mode === "refill" ? "completed" : "all"
   );
+  const [providerFilter, setProviderFilter] = useState<string>("all");
+  const [serviceFilter, setServiceFilter] = useState<string>("all");
+  const [modeFilter, setModeFilter] = useState<string>("all");
+  const [chargeFilter, setChargeFilter] = useState<string>("all");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const loadOrders = async (
     q = search,
     st = statusFilter,
-    field: SearchField = searchBy
+    field: SearchField = searchBy,
+    prov = providerFilter,
+    svc = serviceFilter,
+    ordMode = modeFilter,
+    chg = chargeFilter
   ) => {
     setLoading(true);
     try {
@@ -156,6 +181,10 @@ export default function AdminOrdersManager({
         params.set("q", q.trim());
         params.set("searchBy", field);
       }
+      if (prov !== "all") params.set("providerId", prov);
+      if (svc !== "all") params.set("serviceId", svc);
+      if (ordMode !== "all") params.set("mode", ordMode);
+      if (chg !== "all") params.set("charge", chg);
 
       const res = await fetch(`/api/admin/orders?${params.toString()}`, {
         credentials: "same-origin",
@@ -166,6 +195,14 @@ export default function AdminOrdersManager({
         if (json.counts && typeof json.counts === "object") {
           setStatusCounts(json.counts);
         }
+        if (json.filters) {
+          if (Array.isArray(json.filters.providers)) {
+            setProviderOptions(json.filters.providers);
+          }
+          if (Array.isArray(json.filters.services)) {
+            setServiceOptions(json.filters.services);
+          }
+        }
       }
     } catch {
       setFeedback({ type: "err", text: "Failed to load orders from server" });
@@ -175,9 +212,23 @@ export default function AdminOrdersManager({
   };
 
   useEffect(() => {
-    loadOrders(search, statusFilter, searchBy);
+    loadOrders(
+      search,
+      statusFilter,
+      searchBy,
+      providerFilter,
+      serviceFilter,
+      modeFilter,
+      chargeFilter
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, [statusFilter, providerFilter, serviceFilter, modeFilter, chargeFilter]);
+
+  const hasSecondaryFilters =
+    providerFilter !== "all" ||
+    serviceFilter !== "all" ||
+    modeFilter !== "all" ||
+    chargeFilter !== "all";
 
   const activeSearchMeta =
     searchFieldOptions.find((opt) => opt.value === searchBy) || searchFieldOptions[0];
@@ -357,6 +408,111 @@ export default function AdminOrdersManager({
         </form>
       </div>
 
+      {/* Secondary Attribute Filters Navbar (Provider, Service, Mode, Charge) */}
+      <nav
+        aria-label="Order attribute filters"
+        className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-2.5 shadow-lg flex flex-wrap items-center gap-2.5"
+      >
+        {/* Provider Menu */}
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[175px] flex-1 sm:flex-initial">
+          <Server className="size-3.5 text-[#00df82] shrink-0" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
+            Provider:
+          </span>
+          <select
+            aria-label="Filter by provider"
+            value={providerFilter}
+            onChange={(e) => setProviderFilter(e.target.value)}
+            className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+          >
+            <option value="all" className="bg-zinc-950 text-white">All Providers</option>
+            <option value="local" className="bg-zinc-950 text-white">Local / Manual</option>
+            {providerOptions.map((prov) => (
+              <option key={prov.id} value={String(prov.id)} className="bg-zinc-950 text-white">
+                {prov.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Service Menu */}
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[200px] flex-1 sm:flex-initial max-w-full sm:max-w-[280px]">
+          <Layers className="size-3.5 text-[#00df82] shrink-0" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
+            Service:
+          </span>
+          <select
+            aria-label="Filter by service"
+            value={serviceFilter}
+            onChange={(e) => setServiceFilter(e.target.value)}
+            className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer truncate"
+          >
+            <option value="all" className="bg-zinc-950 text-white">All Services</option>
+            {serviceOptions.map((svc) => (
+              <option key={svc.id} value={String(svc.id)} className="bg-zinc-950 text-white">
+                #{svc.id} - {svc.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Mode Menu */}
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[160px] flex-1 sm:flex-initial">
+          <SlidersHorizontal className="size-3.5 text-[#00df82] shrink-0" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
+            Mode:
+          </span>
+          <select
+            aria-label="Filter by mode"
+            value={modeFilter}
+            onChange={(e) => setModeFilter(e.target.value)}
+            className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+          >
+            <option value="all" className="bg-zinc-950 text-white">All Modes</option>
+            <option value="auto" className="bg-zinc-950 text-white">Auto (API)</option>
+            <option value="manual" className="bg-zinc-950 text-white">Manual</option>
+          </select>
+        </div>
+
+        {/* Charge Menu */}
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[175px] flex-1 sm:flex-initial">
+          <DollarSign className="size-3.5 text-[#00df82] shrink-0" />
+          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
+            Charge:
+          </span>
+          <select
+            aria-label="Filter or sort by charge"
+            value={chargeFilter}
+            onChange={(e) => setChargeFilter(e.target.value)}
+            className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+          >
+            <option value="all" className="bg-zinc-950 text-white">All Charges</option>
+            <option value="lt_1" className="bg-zinc-950 text-white">Under $1.00</option>
+            <option value="1_5" className="bg-zinc-950 text-white">$1.00 - $5.00</option>
+            <option value="5_20" className="bg-zinc-950 text-white">$5.00 - $20.00</option>
+            <option value="gt_20" className="bg-zinc-950 text-white">Over $20.00</option>
+            <option value="high_to_low" className="bg-zinc-950 text-white">Sort: High to Low</option>
+            <option value="low_to_high" className="bg-zinc-950 text-white">Sort: Low to High</option>
+          </select>
+        </div>
+
+        {hasSecondaryFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setProviderFilter("all");
+              setServiceFilter("all");
+              setModeFilter("all");
+              setChargeFilter("all");
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-800/60 bg-red-950/40 hover:bg-red-900/50 text-red-300 text-xs font-bold transition-colors cursor-pointer ml-auto"
+          >
+            <X className="size-3.5" />
+            <span>Reset</span>
+          </button>
+        )}
+      </nav>
+
       {/* Orders Table */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
@@ -391,12 +547,24 @@ export default function AdminOrdersManager({
                   const cfg = statusLabels[order.status] || statusLabels.pending;
                   const busy = updatingId === order.id;
                   const providerName = order.service?.provider?.name;
+                  const isAutoMode = Boolean(order.providerOrderId || order.service?.providerId);
 
                   return (
                     <tr key={order.id} className="hover:bg-zinc-900/40 transition-colors">
                       <td className="p-3.5 space-y-1">
-                        <div className="font-mono font-bold text-[#00df82]">
-                          #{order.id}
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono font-bold text-[#00df82]">
+                            #{order.id}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
+                              isAutoMode
+                                ? "bg-blue-950/50 text-blue-300 border-blue-800/50"
+                                : "bg-zinc-900 text-gray-400 border-zinc-800"
+                            }`}
+                          >
+                            {isAutoMode ? "Auto" : "Manual"}
+                          </span>
                         </div>
                         {order.providerOrderId && (
                           <div className="flex items-center gap-1 text-[11px] font-mono text-gray-400">

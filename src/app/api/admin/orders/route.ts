@@ -102,6 +102,7 @@ const ORDER_ADMIN_INCLUDE = {
       id: true,
       name: true,
       rate: true,
+      providerId: true,
       providerServiceId: true,
       provider: {
         select: {
@@ -112,6 +113,68 @@ const ORDER_ADMIN_INCLUDE = {
     },
   },
 } satisfies Prisma.OrderInclude;
+
+function buildSecondaryFiltersWhere(params: {
+  providerId: string;
+  serviceId: string;
+  mode: string;
+  charge: string;
+}): {
+  conditions: Prisma.OrderWhereInput[];
+  orderBy: Prisma.OrderOrderByWithRelationInput;
+} {
+  const conditions: Prisma.OrderWhereInput[] = [];
+  let orderBy: Prisma.OrderOrderByWithRelationInput = { createdAt: "desc" };
+
+  if (params.providerId === "local") {
+    conditions.push({ service: { providerId: null } });
+  } else if (/^[1-9]\d{0,8}$/.test(params.providerId)) {
+    conditions.push({ service: { providerId: Number(params.providerId) } });
+  }
+
+  if (/^[1-9]\d{0,8}$/.test(params.serviceId)) {
+    conditions.push({ serviceId: Number(params.serviceId) });
+  }
+
+  if (params.mode === "auto") {
+    conditions.push({
+      OR: [
+        { providerOrderId: { not: null } },
+        { service: { providerId: { not: null } } },
+      ],
+    });
+  } else if (params.mode === "manual") {
+    conditions.push({
+      AND: [
+        { providerOrderId: null },
+        { service: { providerId: null } },
+      ],
+    });
+  }
+
+  switch (params.charge) {
+    case "lt_1":
+      conditions.push({ charge: { lt: 1 } });
+      break;
+    case "1_5":
+      conditions.push({ charge: { gte: 1, lt: 5 } });
+      break;
+    case "5_20":
+      conditions.push({ charge: { gte: 5, lte: 20 } });
+      break;
+    case "gt_20":
+      conditions.push({ charge: { gt: 20 } });
+      break;
+    case "high_to_low":
+      orderBy = { charge: "desc" };
+      break;
+    case "low_to_high":
+      orderBy = { charge: "asc" };
+      break;
+  }
+
+  return { conditions, orderBy };
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -124,28 +187,57 @@ export async function GET(req: NextRequest) {
     const status = searchParams.get("status")?.trim() || "all";
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
     const rawSearchBy = (searchParams.get("searchBy")?.trim() || "all") as OrderSearchBy;
+    const providerId = searchParams.get("providerId")?.trim() || "all";
+    const serviceId = searchParams.get("serviceId")?.trim() || "all";
+    const mode = searchParams.get("mode")?.trim() || "all";
+    const charge = searchParams.get("charge")?.trim() || "all";
 
     const searchWhere = buildOrderSearchWhere(query, rawSearchBy);
-    const whereClause: Prisma.OrderWhereInput = { ...searchWhere };
+    const { conditions: secondaryConditions, orderBy } = buildSecondaryFiltersWhere({
+      providerId,
+      serviceId,
+      mode,
+      charge,
+    });
 
-    if (
+    const baseAndConditions: Prisma.OrderWhereInput[] = [
+      ...(Object.keys(searchWhere).length > 0 ? [searchWhere] : []),
+      ...secondaryConditions,
+    ];
+
+    const baseWhereForCounts: Prisma.OrderWhereInput =
+      baseAndConditions.length > 0 ? { AND: baseAndConditions } : {};
+
+    const whereClause: Prisma.OrderWhereInput =
       status !== "all" &&
       (VALID_STATUSES as readonly string[]).includes(status)
-    ) {
-      whereClause.status = status as (typeof VALID_STATUSES)[number];
-    }
+        ? {
+            AND: [
+              ...baseAndConditions,
+              { status: status as (typeof VALID_STATUSES)[number] },
+            ],
+          }
+        : baseWhereForCounts;
 
-    const [orders, groupedCounts] = await Promise.all([
+    const [orders, groupedCounts, providers, services] = await Promise.all([
       prisma.order.findMany({
         where: whereClause,
-        orderBy: { createdAt: "desc" },
+        orderBy,
         take: 200,
         include: ORDER_ADMIN_INCLUDE,
       }),
       prisma.order.groupBy({
         by: ["status"],
-        where: searchWhere,
+        where: baseWhereForCounts,
         _count: { _all: true },
+      }),
+      prisma.provider.findMany({
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      }),
+      prisma.service.findMany({
+        select: { id: true, name: true, providerId: true },
+        orderBy: { id: "asc" },
       }),
     ]);
 
@@ -164,7 +256,12 @@ export async function GET(req: NextRequest) {
       counts.all += row._count._all;
     }
 
-    return NextResponse.json({ success: true, data: orders, counts });
+    return NextResponse.json({
+      success: true,
+      data: orders,
+      counts,
+      filters: { providers, services },
+    });
   } catch (error) {
     console.error("GET /api/admin/orders error:", error);
     return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });
