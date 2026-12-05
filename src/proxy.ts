@@ -19,8 +19,13 @@ export function proxy(request: NextRequest) {
   const isAuthenticated = Boolean(session);
   const isAdmin = Boolean(session && session.hasPermission("admin:manage"));
 
-  // حماية مسارات الأدمن (/admin و /admin/*): متاحة فقط لمن يملك صلاحية admin:manage في الكوكي
-  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+  // حماية مسارات الأدمن والمزودين (/admin و /providers): متاحة فقط لمن يملك صلاحية admin:manage في الكوكي
+  if (
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/providers" ||
+    pathname.startsWith("/providers/")
+  ) {
     if (!isAdmin) {
       return NextResponse.rewrite(new URL("/__not_found_404__", request.url), {
         status: 404,

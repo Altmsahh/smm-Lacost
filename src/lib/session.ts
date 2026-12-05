@@ -32,10 +32,12 @@ export const USER_DEFAULT_MASK =
   PERMISSION_BITS["dashboard:access"] |
   PERMISSION_BITS["orders:manage"] |
   PERMISSION_BITS["funds:manage"] |
-  PERMISSION_BITS["api:manage"] |
-  PERMISSION_BITS["providers:manage"];
+  PERMISSION_BITS["api:manage"];
 
-export const ADMIN_MASK = USER_DEFAULT_MASK | PERMISSION_BITS["admin:manage"];
+export const ADMIN_MASK =
+  USER_DEFAULT_MASK |
+  PERMISSION_BITS["providers:manage"] |
+  PERMISSION_BITS["admin:manage"];
 
 export function getPermissionMaskForRole(role?: string | null): number {
   return role === "admin" ? ADMIN_MASK : USER_DEFAULT_MASK;

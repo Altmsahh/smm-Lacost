@@ -50,6 +50,7 @@ interface PreviewService {
 
 export default function ApiAndProvidersPage() {
   const [activeTab, setActiveTab] = useState<"docs" | "providers" | "code">("docs");
+  const [isAdmin, setIsAdmin] = useState(false);
 
   // User's own API Key state
   const [myApiKey, setMyApiKey] = useState<string>("");
@@ -130,7 +131,15 @@ export default function ApiAndProvidersPage() {
 
   useEffect(() => {
     fetchMyApiKey();
-    fetchProviders();
+    fetch("/api/admin/verify", { credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && json?.isAdmin) {
+          setIsAdmin(true);
+          fetchProviders();
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleCopy = (text: string, type: "key" | "url") => {
@@ -415,17 +424,19 @@ export default function ApiAndProvidersPage() {
           <span>وثائق الـ API (Documentation)</span>
         </button>
 
-        <button
-          onClick={() => setActiveTab("providers")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${
-            activeTab === "providers"
-              ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
-              : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
-          }`}
-        >
-          <Server className="size-4" />
-          <span>ربط وسحب الخدمات من سيرفرات أخرى ({providers.length})</span>
-        </button>
+        {isAdmin && (
+          <button
+            onClick={() => setActiveTab("providers")}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${
+              activeTab === "providers"
+                ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
+                : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
+            }`}
+          >
+            <Server className="size-4" />
+            <span>ربط وسحب الخدمات من سيرفرات أخرى ({providers.length})</span>
+          </button>
+        )}
 
         <button
           onClick={() => setActiveTab("code")}
@@ -648,8 +659,8 @@ export default function ApiAndProvidersPage() {
         </div>
       )}
 
-      {/* TAB 2: CONNECT EXTERNAL PROVIDERS & SYNC (Lacost SMM) */}
-      {activeTab === "providers" && (
+      {/* TAB 2: CONNECT EXTERNAL PROVIDERS & SYNC (Admin Only) */}
+      {isAdmin && activeTab === "providers" && (
         <div className="space-y-8">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Form Column */}
