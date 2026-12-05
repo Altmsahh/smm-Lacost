@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, data: tickets });
   } catch (error) {
     console.error("GET /api/admin/tickets error:", error);
-    return NextResponse.json({ error: "فشل جلب التذاكر" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch tickets" }, { status: 500 });
   }
 }
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     const validation = adminTicketReplySchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        { error: validation.error.issues[0]?.message || "بيانات التذكرة غير صالحة" },
+        { error: validation.error.issues[0]?.message || "Invalid ticket payload" },
         { status: 400 }
       );
     }
@@ -66,11 +66,11 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "تم تحديث التذكرة بنجاح",
+      message: "Ticket updated successfully",
       data: updated,
     });
   } catch (error) {
     console.error("POST /api/admin/tickets error:", error);
-    return NextResponse.json({ error: "فشل تحديث التذكرة" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update ticket" }, { status: 500 });
   }
 }

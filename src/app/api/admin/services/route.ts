@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, data: services });
   } catch (error) {
     console.error("GET /api/admin/services error:", error);
-    return NextResponse.json({ error: "فشل جلب الخدمات" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch services" }, { status: 500 });
   }
 }
 
@@ -50,7 +50,7 @@ export async function PATCH(req: NextRequest) {
     const validation = adminServiceUpdateSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        { error: validation.error.issues[0]?.message || "بيانات الخدمة غير صالحة" },
+        { error: validation.error.issues[0]?.message || "Invalid service payload" },
         { status: 400 }
       );
     }
@@ -75,11 +75,11 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "تم تحديث الخدمة بنجاح",
+      message: "Service updated successfully",
       data: updated,
     });
   } catch (error) {
     console.error("PATCH /api/admin/services error:", error);
-    return NextResponse.json({ error: "فشل تحديث الخدمة" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update service" }, { status: 500 });
   }
 }

@@ -38,10 +38,10 @@ export default function AdminReportsPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2.5">
             <BarChart3 className="size-7 text-[#00df82]" />
-            <span>التقارير والإحصائيات المالية (Reports)</span>
+            <span>Reports & Financial Analytics</span>
           </h1>
           <p className="text-sm text-gray-400 mt-1">
-            ملخص الأداء المالي للسيرفر، الإيداعات، الطلبات، والعملاء في قاعدة البيانات.
+            Overview of server revenue, deposits, refunds, order metrics, and registered users.
           </p>
         </div>
 
@@ -51,20 +51,20 @@ export default function AdminReportsPage() {
           className="gap-2 border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl cursor-pointer w-fit"
         >
           <RefreshCw className={`size-4 ${loading ? "animate-spin text-[#00df82]" : ""}`} />
-          <span>تحديث التقرير</span>
+          <span>Refresh Report</span>
         </Button>
       </div>
 
       {loading || !summary ? (
         <div className="p-12 rounded-2xl border border-zinc-800 bg-zinc-950/80 text-center text-gray-400">
-          <Clock className="size-6 animate-spin inline-block ml-2 text-[#00df82]" />
-          جاري تجهيز التقارير...
+          <Clock className="size-6 animate-spin inline-block mr-2 text-[#00df82]" />
+          Loading reports...
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="p-5 rounded-2xl border border-[#00df82]/30 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>إجمالي مبيعات الطلبات</span>
+              <span>Total Order Revenue</span>
               <DollarSign className="size-4 text-[#00df82]" />
             </div>
             <div className="text-2xl font-black font-mono text-[#00df82]">
@@ -74,7 +74,7 @@ export default function AdminReportsPage() {
 
           <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>إجمالي الإيداعات</span>
+              <span>Total Deposits</span>
               <DollarSign className="size-4 text-emerald-400" />
             </div>
             <div className="text-2xl font-black font-mono text-white">
@@ -84,7 +84,7 @@ export default function AdminReportsPage() {
 
           <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>إجمالي الاستردادات</span>
+              <span>Total Refunds</span>
               <RotateCcw className="size-4 text-purple-400" />
             </div>
             <div className="text-2xl font-black font-mono text-white">
@@ -94,7 +94,7 @@ export default function AdminReportsPage() {
 
           <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>العملاء (نشط / الإجمالي)</span>
+              <span>Users (Active / Total)</span>
               <Users className="size-4 text-[#00df82]" />
             </div>
             <div className="text-2xl font-black font-mono text-white">
@@ -104,20 +104,20 @@ export default function AdminReportsPage() {
 
           <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>إجمالي الطلبات</span>
+              <span>Total Orders</span>
               <ShoppingCart className="size-4 text-[#00df82]" />
             </div>
             <div className="text-2xl font-black font-mono text-white">
               {summary.totalOrders}
             </div>
             <p className="text-[11px] text-gray-400">
-              معلق: {summary.pendingOrders} • جاري: {summary.inProgressOrders}
+              Pending: {summary.pendingOrders} • In Progress: {summary.inProgressOrders}
             </p>
           </div>
 
           <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>الطلبات المكتملة</span>
+              <span>Completed Orders</span>
               <ShoppingCart className="size-4 text-[#00df82]" />
             </div>
             <div className="text-2xl font-black font-mono text-[#00df82]">
@@ -127,7 +127,7 @@ export default function AdminReportsPage() {
 
           <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>الملغاة والمعوضة</span>
+              <span>Cancelled & Refunded</span>
               <RotateCcw className="size-4 text-red-400" />
             </div>
             <div className="text-2xl font-black font-mono text-red-300">
@@ -137,7 +137,7 @@ export default function AdminReportsPage() {
 
           <div className="p-5 rounded-2xl border border-zinc-800 bg-zinc-950/90 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span>الخدمات المفعلة</span>
+              <span>Active Services</span>
               <Layers className="size-4 text-[#00df82]" />
             </div>
             <div className="text-2xl font-black font-mono text-white">

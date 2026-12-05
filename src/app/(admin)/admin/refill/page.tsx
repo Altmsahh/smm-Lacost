@@ -5,8 +5,8 @@ export default function AdminRefillPage() {
   return (
     <AdminOrdersManager
       mode="refill"
-      title="إدارة التعويضات (Refill)"
-      subtitle="مراجعة الطلبات المكتملة أو الجزئية وتنفيذ إعادة التعبئة أو التعويض المالي."
+      title="Refill Management"
+      subtitle="Review completed or partial orders and trigger refill processing or balance compensation."
     />
   );
 }

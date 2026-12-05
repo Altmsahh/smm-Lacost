@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, data: orders });
   } catch (error) {
     console.error("GET /api/admin/orders error:", error);
-    return NextResponse.json({ error: "فشل جلب الطلبات" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });
   }
 }
 
@@ -75,7 +75,7 @@ export async function PATCH(req: NextRequest) {
     const validation = adminOrderUpdateSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        { error: validation.error.issues[0]?.message || "بيانات التحديث غير صالحة" },
+        { error: validation.error.issues[0]?.message || "Invalid update payload" },
         { status: 400 }
       );
     }
@@ -88,7 +88,7 @@ export async function PATCH(req: NextRequest) {
     });
 
     if (!existing) {
-      return NextResponse.json({ error: "الطلب غير موجود" }, { status: 404 });
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
     const shouldRefund =
@@ -121,7 +121,7 @@ export async function PATCH(req: NextRequest) {
             amount: existing.charge,
             balanceBefore: existing.user.balance,
             balanceAfter: existing.user.balance + existing.charge,
-            description: `استرداد تلقائي من الإدارة للطلب #${existing.id} (${status})`,
+            description: `Admin auto-refund for order #${existing.id} (${status})`,
           },
         });
       }
@@ -132,12 +132,12 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({
       success: true,
       message: shouldRefund
-        ? "تم تحديث حالة الطلب واسترداد الرصيد للعميل بنجاح"
-        : "تم تحديث الطلب بنجاح",
+        ? "Order updated and amount refunded to customer balance"
+        : "Order updated successfully",
       data: updated,
     });
   } catch (error) {
     console.error("PATCH /api/admin/orders error:", error);
-    return NextResponse.json({ error: "فشل تحديث الطلب" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update order" }, { status: 500 });
   }
 }

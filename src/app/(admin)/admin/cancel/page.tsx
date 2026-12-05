@@ -5,8 +5,8 @@ export default function AdminCancelPage() {
   return (
     <AdminOrdersManager
       mode="cancel"
-      title="إدارة الإلغاء والاسترداد (Cancel)"
-      subtitle="إلغاء الطلبات المعلقة أو الجارية وإرجاع قيمتها تلقائياً إلى رصيد العميل."
+      title="Cancel & Refund Queue"
+      subtitle="Cancel pending or in-progress orders and automatically refund charges back to user balances."
     />
   );
 }

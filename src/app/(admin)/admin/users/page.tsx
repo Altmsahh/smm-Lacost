@@ -49,7 +49,7 @@ export default function AdminUsersPage() {
         setUsers(json.data);
       }
     } catch {
-      setFeedback({ type: "err", text: "تعذر جلب المستخدمين" });
+      setFeedback({ type: "err", text: "Failed to fetch users" });
     } finally {
       setLoading(false);
     }
@@ -75,9 +75,9 @@ export default function AdminUsersPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setFeedback({ type: "err", text: json.error || "فشل تحديث المستخدم" });
+        setFeedback({ type: "err", text: json.error || "Failed to update user" });
       } else {
-        setFeedback({ type: "ok", text: json.message || "تم التحديث بنجاح" });
+        setFeedback({ type: "ok", text: json.message || "User updated successfully" });
         setUsers((prev) =>
           prev.map((u) => (u.id === userId ? { ...u, ...json.data } : u))
         );
@@ -86,7 +86,7 @@ export default function AdminUsersPage() {
         }
       }
     } catch {
-      setFeedback({ type: "err", text: "خطأ في الاتصال بالخادم" });
+      setFeedback({ type: "err", text: "Server connection error" });
     } finally {
       setBusyId(null);
     }
@@ -98,10 +98,10 @@ export default function AdminUsersPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2.5">
             <Users className="size-7 text-[#00df82]" />
-            <span>إدارة العملاء (Users)</span>
+            <span>Users Management</span>
           </h1>
           <p className="text-sm text-gray-400 mt-1">
-            التحكم في حسابات العملاء، الأرصدة، الحالات، وصلاحيات الإدارة.
+            Manage customer accounts, wallet balances, account statuses, and admin roles.
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export default function AdminUsersPage() {
           className="gap-2 border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl cursor-pointer w-fit"
         >
           <RefreshCw className={`size-4 ${loading ? "animate-spin text-[#00df82]" : ""}`} />
-          <span>تحديث</span>
+          <span>Refresh</span>
         </Button>
       </div>
 
@@ -136,49 +136,49 @@ export default function AdminUsersPage() {
         className="flex gap-2"
       >
         <div className="relative flex-1">
-          <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
             maxLength={80}
-            placeholder="ابحث باسم المستخدم أو البريد الإلكتروني..."
-            className="w-full h-11 pr-11 pl-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
+            placeholder="Search by username or email..."
+            className="w-full h-11 pl-11 pr-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
           />
         </div>
         <Button
           type="submit"
           className="h-11 px-5 bg-[#00df82] hover:bg-[#10e57a] text-black font-bold rounded-xl cursor-pointer"
         >
-          بحث
+          Search
         </Button>
       </form>
 
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
               <tr>
-                <th className="p-3.5">المستخدم</th>
-                <th className="p-3.5">الرصيد الحالي</th>
-                <th className="p-3.5">الطلبات / التذاكر</th>
-                <th className="p-3.5">الصلاحية (Role)</th>
-                <th className="p-3.5">الحالة (Status)</th>
-                <th className="p-3.5">إضافة / خصم رصيد ($)</th>
+                <th className="p-3.5">User</th>
+                <th className="p-3.5">Balance</th>
+                <th className="p-3.5">Orders / Tickets</th>
+                <th className="p-3.5">Role</th>
+                <th className="p-3.5">Status</th>
+                <th className="p-3.5">Adjust Balance (USD)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="p-10 text-center text-gray-400">
-                    <Clock className="size-5 animate-spin inline-block ml-2 text-[#00df82]" />
-                    جاري تحميل المستخدمين...
+                    <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
+                    Loading users...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="p-10 text-center text-gray-500">
-                    لا يوجد مستخدمون مطابقون.
+                    No matching users found.
                   </td>
                 </tr>
               ) : (
@@ -200,7 +200,7 @@ export default function AdminUsersPage() {
                         ${u.balance.toFixed(2)}
                       </td>
                       <td className="p-3.5 text-xs text-gray-300 font-mono">
-                        {u._count?.orders ?? 0} طلب | {u._count?.tickets ?? 0} تذكرة
+                        {u._count?.orders ?? 0} orders | {u._count?.tickets ?? 0} tickets
                       </td>
                       <td className="p-3.5">
                         <select
@@ -228,9 +228,9 @@ export default function AdminUsersPage() {
                               : "bg-red-950/60 border-red-700/50 text-red-300"
                           }`}
                         >
-                          <option value="active">نشط (active)</option>
-                          <option value="suspended">معلق (suspended)</option>
-                          <option value="banned">محظور (banned)</option>
+                          <option value="active">Active</option>
+                          <option value="suspended">Suspended</option>
+                          <option value="banned">Banned</option>
                         </select>
                       </td>
                       <td className="p-3.5">
@@ -244,7 +244,6 @@ export default function AdminUsersPage() {
                             }
                             placeholder="+/- USD"
                             className="w-24 h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white font-mono"
-                            dir="ltr"
                           />
                           <button
                             disabled={busy || !amtStr || Number(amtStr) === 0}
@@ -252,7 +251,7 @@ export default function AdminUsersPage() {
                             className="px-2.5 h-8 rounded-lg bg-[#00df82] hover:bg-[#10e57a] text-black text-xs font-extrabold cursor-pointer disabled:opacity-40 flex items-center gap-1"
                           >
                             <Wallet className="size-3" />
-                            <span>تعديل</span>
+                            <span>Apply</span>
                           </button>
                         </div>
                       </td>

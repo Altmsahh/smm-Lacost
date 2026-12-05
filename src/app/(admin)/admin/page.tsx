@@ -5,8 +5,8 @@ export default function AdminHomePage() {
   return (
     <AdminOrdersManager
       mode="all"
-      title="مركز استقبال الطلبات والتحكم"
-      subtitle="استقبل طلبات العملاء لحظياً، تابع حالات التنفيذ، وقم بالإكمال أو الإلغاء والتعويض المباشر."
+      title="Admin Order Control Center"
+      subtitle="Receive incoming customer orders in real time, track execution, complete, refill, or cancel and refund."
     />
   );
 }

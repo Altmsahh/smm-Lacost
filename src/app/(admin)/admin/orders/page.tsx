@@ -5,8 +5,8 @@ export default function AdminOrdersPage() {
   return (
     <AdminOrdersManager
       mode="all"
-      title="إدارة الطلبات (Orders)"
-      subtitle="عرض جميع طلبات العملاء في السيرفر وتحديث حالتها والتحكم الكامل بها."
+      title="Orders Management"
+      subtitle="View all customer orders across the server, update statuses, and manage execution."
     />
   );
 }

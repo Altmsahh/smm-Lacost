@@ -78,6 +78,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error("GET /api/admin/reports error:", error);
-    return NextResponse.json({ error: "فشل جلب التقارير" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch reports" }, { status: 500 });
   }
 }

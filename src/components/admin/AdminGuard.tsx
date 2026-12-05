@@ -53,7 +53,10 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
 
   if (status !== "authorized") {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[#020503] text-white gap-4">
+      <div
+        dir="ltr"
+        className="min-h-screen flex flex-col items-center justify-center bg-[#020503] text-white gap-4"
+      >
         <div className="p-4 rounded-2xl bg-emerald-950/50 border border-[#00df82]/30 text-[#00df82] shadow-[0_0_25px_rgba(0,223,130,0.2)]">
           {status === "checking" ? (
             <Loader2 className="size-8 animate-spin" />
@@ -63,8 +66,8 @@ export default function AdminGuard({ children }: { children: React.ReactNode }) 
         </div>
         <p className="text-sm font-bold text-gray-300">
           {status === "checking"
-            ? "جاري التحقق من صلاحيات الأدمن من الخادم..."
-            : "غير مصرح بالوصول إلى لوحة الإدارة"}
+            ? "Verifying admin permissions from backend..."
+            : "Unauthorized access to Admin Panel"}
         </p>
       </div>
     );

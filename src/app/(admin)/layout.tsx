@@ -16,7 +16,10 @@ export default async function AdminLayout({
 
   return (
     <AdminGuard>
-      <div className="flex flex-col min-h-screen bg-[#020503] text-white relative selection:bg-[#00df82] selection:text-black">
+      <div
+        dir="ltr"
+        className="flex flex-col min-h-screen bg-[#020503] text-white text-left relative selection:bg-[#00df82] selection:text-black"
+      >
         {/* Ambient Neon Green Background Glow Layers */}
         <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden>
           <div className="absolute -top-32 right-1/4 w-[650px] h-[650px] bg-[#00df82]/[0.06] rounded-full blur-[140px]" />

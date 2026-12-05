@@ -43,27 +43,27 @@ interface AdminOrder {
 
 const statusLabels: Record<OrderStatus, { label: string; badge: string }> = {
   pending: {
-    label: "قيد الانتظار",
+    label: "Pending",
     badge: "bg-amber-950/50 text-amber-300 border-amber-700/50",
   },
   in_progress: {
-    label: "قيد التنفيذ",
+    label: "In Progress",
     badge: "bg-blue-950/50 text-blue-300 border-blue-700/50",
   },
   completed: {
-    label: "مكتمل",
+    label: "Completed",
     badge: "bg-emerald-950/60 text-[#00df82] border-[#00df82]/40",
   },
   partial: {
-    label: "مكتمل جزئياً",
+    label: "Partial",
     badge: "bg-orange-950/50 text-orange-300 border-orange-700/50",
   },
   cancelled: {
-    label: "ملغي (مسترد)",
+    label: "Cancelled",
     badge: "bg-red-950/50 text-red-300 border-red-700/50",
   },
   refunded: {
-    label: "تم التعويض",
+    label: "Refunded",
     badge: "bg-purple-950/50 text-purple-300 border-purple-700/50",
   },
 };
@@ -101,7 +101,7 @@ export default function AdminOrdersManager({
         setOrders(json.data);
       }
     } catch {
-      setFeedback({ type: "err", text: "تعذر تحميل الطلبات من الخادم" });
+      setFeedback({ type: "err", text: "Failed to load orders from server" });
     } finally {
       setLoading(false);
     }
@@ -127,15 +127,15 @@ export default function AdminOrdersManager({
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setFeedback({ type: "err", text: json.error || "فشل تحديث الطلب" });
+        setFeedback({ type: "err", text: json.error || "Failed to update order" });
       } else {
-        setFeedback({ type: "ok", text: json.message || "تم تحديث الطلب بنجاح" });
+        setFeedback({ type: "ok", text: json.message || "Order updated successfully" });
         setOrders((prev) =>
           prev.map((o) => (o.id === orderId ? { ...o, ...json.data } : o))
         );
       }
     } catch {
-      setFeedback({ type: "err", text: "خطأ في الاتصال بالخادم" });
+      setFeedback({ type: "err", text: "Server connection error" });
     } finally {
       setUpdatingId(null);
     }
@@ -165,7 +165,7 @@ export default function AdminOrdersManager({
           className="gap-2 border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl cursor-pointer w-fit"
         >
           <RefreshCw className={`size-4 ${loading ? "animate-spin text-[#00df82]" : ""}`} />
-          <span>تحديث الطلبات</span>
+          <span>Refresh Orders</span>
         </Button>
       </div>
 
@@ -197,21 +197,21 @@ export default function AdminOrdersManager({
           className="relative flex-1 flex gap-2"
         >
           <div className="relative flex-1">
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
               maxLength={80}
-              placeholder="ابحث برقم الطلب، اسم العميل، الخدمة، أو الرابط..."
-              className="w-full h-11 pr-11 pl-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
+              placeholder="Search by Order ID, username, service, or link..."
+              className="w-full h-11 pl-11 pr-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
             />
           </div>
           <Button
             type="submit"
             className="h-11 px-5 bg-[#00df82] hover:bg-[#10e57a] text-black font-bold rounded-xl cursor-pointer"
           >
-            بحث
+            Search
           </Button>
         </form>
 
@@ -220,43 +220,43 @@ export default function AdminOrdersManager({
           onChange={(e) => setStatusFilter(e.target.value)}
           className="h-11 px-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#00df82]"
         >
-          <option value="all">جميع الحالات</option>
-          <option value="pending">قيد الانتظار (Pending)</option>
-          <option value="in_progress">قيد التنفيذ (In Progress)</option>
-          <option value="completed">مكتمل (Completed)</option>
-          <option value="partial">جزئي (Partial)</option>
-          <option value="cancelled">ملغي (Cancelled)</option>
-          <option value="refunded">معوّض (Refunded)</option>
+          <option value="all">All Statuses</option>
+          <option value="pending">Pending</option>
+          <option value="in_progress">In Progress</option>
+          <option value="completed">Completed</option>
+          <option value="partial">Partial</option>
+          <option value="cancelled">Cancelled</option>
+          <option value="refunded">Refunded</option>
         </select>
       </div>
 
       {/* Orders Table */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
               <tr>
-                <th className="p-3.5">#</th>
-                <th className="p-3.5">العميل</th>
-                <th className="p-3.5">الخدمة والرابط</th>
-                <th className="p-3.5">الكمية / البدء / المتبقي</th>
-                <th className="p-3.5">التكلفة</th>
-                <th className="p-3.5">الحالة</th>
-                <th className="p-3.5">التحكم المباشر</th>
+                <th className="p-3.5">ID</th>
+                <th className="p-3.5">User</th>
+                <th className="p-3.5">Service & Link</th>
+                <th className="p-3.5">Qty / Start / Remains</th>
+                <th className="p-3.5">Charge</th>
+                <th className="p-3.5">Status</th>
+                <th className="p-3.5">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="p-10 text-center text-gray-400">
-                    <Clock className="size-5 animate-spin inline-block ml-2 text-[#00df82]" />
-                    جاري تحميل الطلبات...
+                    <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
+                    Loading orders...
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-10 text-center text-gray-500">
-                    لا توجد طلبات مطابقة حالياً.
+                    No matching orders found.
                   </td>
                 </tr>
               ) : (
@@ -282,7 +282,6 @@ export default function AdminOrdersManager({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs text-[#00df82]/80 hover:text-[#00df82] mt-0.5 max-w-[240px] truncate"
-                          dir="ltr"
                         >
                           <ExternalLink className="size-3 shrink-0" />
                           <span className="truncate">{order.link}</span>
@@ -293,7 +292,7 @@ export default function AdminOrdersManager({
                           {order.quantity.toLocaleString()}
                         </div>
                         <div className="text-gray-400">
-                          البدء: {order.startCount ?? 0} | المتبقي: {order.remains ?? 0}
+                          Start: {order.startCount ?? 0} | Remains: {order.remains ?? 0}
                         </div>
                       </td>
                       <td className="p-3.5 font-mono font-bold text-[#00df82]">
@@ -318,12 +317,12 @@ export default function AdminOrdersManager({
                             }
                             className="h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none focus:border-[#00df82]"
                           >
-                            <option value="pending">قيد الانتظار</option>
-                            <option value="in_progress">قيد التنفيذ</option>
-                            <option value="completed">مكتمل</option>
-                            <option value="partial">جزئي</option>
-                            <option value="cancelled">ملغي + استرداد</option>
-                            <option value="refunded">تم التعويض + استرداد</option>
+                            <option value="pending">Pending</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="completed">Completed</option>
+                            <option value="partial">Partial</option>
+                            <option value="cancelled">Cancel & Refund</option>
+                            <option value="refunded">Mark Refunded</option>
                           </select>
 
                           {order.status !== "completed" && (
@@ -337,7 +336,7 @@ export default function AdminOrdersManager({
                               }
                               className="px-2.5 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-[#00df82]/40 text-[#00df82] text-[11px] font-bold cursor-pointer"
                             >
-                              إكمال
+                              Complete
                             </button>
                           )}
 
@@ -351,7 +350,7 @@ export default function AdminOrdersManager({
                               }
                               className="px-2.5 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-800/60 text-red-300 text-[11px] font-bold cursor-pointer"
                             >
-                              {mode === "refill" ? "تعويض وإرجاع" : "إلغاء واسترداد"}
+                              {mode === "refill" ? "Refill / Refund" : "Cancel & Refund"}
                             </button>
                           )}
                         </div>

@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, data: users });
   } catch (error) {
     console.error("GET /api/admin/users error:", error);
-    return NextResponse.json({ error: "فشل جلب المستخدمين" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 });
   }
 }
 
@@ -58,7 +58,7 @@ export async function PATCH(req: NextRequest) {
     const validation = adminUserUpdateSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
-        { error: validation.error.issues[0]?.message || "بيانات المستخدم غير صالحة" },
+        { error: validation.error.issues[0]?.message || "Invalid user payload" },
         { status: 400 }
       );
     }
@@ -67,12 +67,12 @@ export async function PATCH(req: NextRequest) {
 
     const existing = await prisma.user.findUnique({ where: { id: userId } });
     if (!existing) {
-      return NextResponse.json({ error: "المستخدم غير موجود" }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     if (userId === auth.user.id && role && role !== "admin") {
       return NextResponse.json(
-        { error: "لا يمكنك إزالة صلاحية الأدمن من حسابك الحالي" },
+        { error: "Cannot remove admin role from your current account" },
         { status: 400 }
       );
     }
@@ -112,7 +112,7 @@ export async function PATCH(req: NextRequest) {
             amount: Math.abs(diff),
             balanceBefore: existing.balance,
             balanceAfter: nextBalance,
-            description: `تعديل الرصيد بواسطة الإدارة (${diff >= 0 ? "+" : ""}$${diff.toFixed(2)})`,
+            description: `Admin balance adjustment (${diff >= 0 ? "+" : ""}$${diff.toFixed(2)})`,
           },
         });
       }
@@ -122,11 +122,11 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: "تم تحديث بيانات المستخدم بنجاح",
+      message: "User updated successfully",
       data: updated,
     });
   } catch (error) {
     console.error("PATCH /api/admin/users error:", error);
-    return NextResponse.json({ error: "فشل تحديث المستخدم" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update user" }, { status: 500 });
   }
 }

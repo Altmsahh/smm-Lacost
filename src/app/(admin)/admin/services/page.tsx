@@ -46,7 +46,7 @@ export default function AdminServicesPage() {
         setServices(json.data);
       }
     } catch {
-      setFeedback({ type: "err", text: "تعذر جلب الخدمات" });
+      setFeedback({ type: "err", text: "Failed to fetch services" });
     } finally {
       setLoading(false);
     }
@@ -72,15 +72,15 @@ export default function AdminServicesPage() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setFeedback({ type: "err", text: json.error || "فشل تحديث الخدمة" });
+        setFeedback({ type: "err", text: json.error || "Failed to update service" });
       } else {
-        setFeedback({ type: "ok", text: `تم تحديث الخدمة #${serviceId}` });
+        setFeedback({ type: "ok", text: `Service #${serviceId} updated successfully` });
         setServices((prev) =>
           prev.map((s) => (s.id === serviceId ? { ...s, ...json.data } : s))
         );
       }
     } catch {
-      setFeedback({ type: "err", text: "خطأ في الاتصال بالخادم" });
+      setFeedback({ type: "err", text: "Server connection error" });
     } finally {
       setBusyId(null);
     }
@@ -92,10 +92,10 @@ export default function AdminServicesPage() {
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2.5">
             <Layers className="size-7 text-[#00df82]" />
-            <span>إدارة الخدمات (Services)</span>
+            <span>Services Management</span>
           </h1>
           <p className="text-sm text-gray-400 mt-1">
-            التحكم في أسعار الخدمات، الحدود الدنيا والقصوى، وتفعيل أو إيقاف أي خدمة فوراً.
+            Control service pricing, min/max quantity limits, and enable or disable services instantly.
           </p>
         </div>
 
@@ -105,7 +105,7 @@ export default function AdminServicesPage() {
           className="gap-2 border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl cursor-pointer w-fit"
         >
           <RefreshCw className={`size-4 ${loading ? "animate-spin text-[#00df82]" : ""}`} />
-          <span>تحديث</span>
+          <span>Refresh</span>
         </Button>
       </div>
 
@@ -130,50 +130,50 @@ export default function AdminServicesPage() {
         className="flex gap-2"
       >
         <div className="relative flex-1">
-          <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
             maxLength={80}
-            placeholder="ابحث برقم الخدمة أو الاسم..."
-            className="w-full h-11 pr-11 pl-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
+            placeholder="Search by Service ID or name..."
+            className="w-full h-11 pl-11 pr-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
           />
         </div>
         <Button
           type="submit"
           className="h-11 px-5 bg-[#00df82] hover:bg-[#10e57a] text-black font-bold rounded-xl cursor-pointer"
         >
-          بحث
+          Search
         </Button>
       </form>
 
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
-          <table className="w-full text-right text-sm">
+          <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
               <tr>
                 <th className="p-3.5">ID</th>
-                <th className="p-3.5">الخدمة والقسم</th>
-                <th className="p-3.5">السعر / 1K ($)</th>
-                <th className="p-3.5">الحد الأدنى</th>
-                <th className="p-3.5">الحد الأقصى</th>
-                <th className="p-3.5">الحالة</th>
-                <th className="p-3.5">حفظ</th>
+                <th className="p-3.5">Service & Category</th>
+                <th className="p-3.5">Rate / 1K ($)</th>
+                <th className="p-3.5">Min Qty</th>
+                <th className="p-3.5">Max Qty</th>
+                <th className="p-3.5">Status</th>
+                <th className="p-3.5">Save</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="p-10 text-center text-gray-400">
-                    <Clock className="size-5 animate-spin inline-block ml-2 text-[#00df82]" />
-                    جاري تحميل الخدمات...
+                    <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
+                    Loading services...
                   </td>
                 </tr>
               ) : services.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-10 text-center text-gray-500">
-                    لا توجد خدمات مطابقة.
+                    No matching services found.
                   </td>
                 </tr>
               ) : (
@@ -191,7 +191,7 @@ export default function AdminServicesPage() {
                       <td className="p-3.5 max-w-xs">
                         <div className="font-bold text-white truncate">{svc.name}</div>
                         <div className="text-[11px] text-gray-400">
-                          {svc.category?.name} {svc.provider ? `• ${svc.provider.name}` : ""} • {svc._count?.orders ?? 0} طلب
+                          {svc.category?.name} {svc.provider ? `• ${svc.provider.name}` : ""} • {svc._count?.orders ?? 0} orders
                         </div>
                       </td>
                       <td className="p-3.5">
@@ -206,7 +206,6 @@ export default function AdminServicesPage() {
                             }))
                           }
                           className="w-24 h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white font-mono"
-                          dir="ltr"
                         />
                       </td>
                       <td className="p-3.5">
@@ -220,7 +219,6 @@ export default function AdminServicesPage() {
                             }))
                           }
                           className="w-20 h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white font-mono"
-                          dir="ltr"
                         />
                       </td>
                       <td className="p-3.5">
@@ -234,7 +232,6 @@ export default function AdminServicesPage() {
                             }))
                           }
                           className="w-24 h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white font-mono"
-                          dir="ltr"
                         />
                       </td>
                       <td className="p-3.5">
@@ -247,7 +244,7 @@ export default function AdminServicesPage() {
                               : "bg-red-950/50 border-red-800/50 text-red-300"
                           }`}
                         >
-                          {svc.isActive ? "مفعلة" : "معطلة"}
+                          {svc.isActive ? "Active" : "Disabled"}
                         </button>
                       </td>
                       <td className="p-3.5">
@@ -263,7 +260,7 @@ export default function AdminServicesPage() {
                           className="px-3 h-8 rounded-lg bg-[#00df82] hover:bg-[#10e57a] text-black text-xs font-extrabold cursor-pointer flex items-center gap-1"
                         >
                           <Save className="size-3" />
-                          <span>حفظ</span>
+                          <span>Save</span>
                         </button>
                       </td>
                     </tr>

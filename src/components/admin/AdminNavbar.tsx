@@ -22,14 +22,14 @@ import {
 import { authService } from "@/services";
 
 const adminNavItems = [
-  { key: "user", label: "Users", ar: "المستخدمين", href: "/admin/users", icon: Users },
-  { key: "order", label: "Order", ar: "الطلبات", href: "/admin/orders", icon: ShoppingCart },
-  { key: "refill", label: "Refill", ar: "التعويض", href: "/admin/refill", icon: RotateCcw },
-  { key: "cancel", label: "Cancel", ar: "الإلغاء", href: "/admin/cancel", icon: XCircle },
-  { key: "services", label: "Services", ar: "الخدمات", href: "/admin/services", icon: Layers },
-  { key: "tickets", label: "Tickets", ar: "التذاكر", href: "/admin/tickets", icon: MessageSquare },
-  { key: "updates", label: "Updates", ar: "التحديثات", href: "/admin/updates", icon: RefreshCw },
-  { key: "reports", label: "Reports", ar: "التقارير", href: "/admin/reports", icon: BarChart3 },
+  { key: "user", label: "Users", href: "/admin/users", icon: Users },
+  { key: "order", label: "Order", href: "/admin/orders", icon: ShoppingCart },
+  { key: "refill", label: "Refill", href: "/admin/refill", icon: RotateCcw },
+  { key: "cancel", label: "Cancel", href: "/admin/cancel", icon: XCircle },
+  { key: "services", label: "Services", href: "/admin/services", icon: Layers },
+  { key: "tickets", label: "Tickets", href: "/admin/tickets", icon: MessageSquare },
+  { key: "updates", label: "Updates", href: "/admin/updates", icon: RefreshCw },
+  { key: "reports", label: "Reports", href: "/admin/reports", icon: BarChart3 },
 ];
 
 export default function AdminNavbar({ adminUsername }: { adminUsername?: string }) {
@@ -92,7 +92,6 @@ export default function AdminNavbar({ adminUsername }: { adminUsername?: string 
               >
                 <item.icon className={`size-3.5 ${active ? "text-[#00df82]" : "text-gray-400"}`} />
                 <span>{item.label}</span>
-                <span className="text-[10px] opacity-70 font-normal">({item.ar})</span>
               </Link>
             );
           })}
@@ -105,7 +104,7 @@ export default function AdminNavbar({ adminUsername }: { adminUsername?: string 
             className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-gray-300 hover:text-white text-xs font-semibold transition-all"
           >
             <LayoutDashboard className="size-3.5 text-[#00df82]" />
-            <span>لوحة العميل</span>
+            <span>User Panel</span>
           </Link>
 
           <button
@@ -113,13 +112,13 @@ export default function AdminNavbar({ adminUsername }: { adminUsername?: string 
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-red-950/50 border border-zinc-800 hover:border-red-800/70 text-gray-300 hover:text-red-400 text-xs font-semibold transition-all cursor-pointer"
           >
             <LogOut className="size-3.5 text-red-400" />
-            <span className="hidden sm:inline">خروج</span>
+            <span className="hidden sm:inline">Logout</span>
           </button>
 
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
             className="xl:hidden p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-white hover:bg-zinc-800 cursor-pointer"
-            aria-label="قائمة الإدارة"
+            aria-label="Admin Menu"
           >
             {mobileOpen ? <X className="size-4" /> : <Menu className="size-4" />}
           </button>
@@ -128,7 +127,13 @@ export default function AdminNavbar({ adminUsername }: { adminUsername?: string 
 
       {/* Tablet / Mobile Sub-Navbar Strip + Dropdown */}
       <div className="xl:hidden border-t border-zinc-800/80 bg-zinc-950/95 px-3 py-2">
-        <div className={`${mobileOpen ? "grid grid-cols-2 sm:grid-cols-4 gap-2" : "flex items-center gap-1.5 overflow-x-auto pb-0.5"}`}>
+        <div
+          className={`${
+            mobileOpen
+              ? "grid grid-cols-2 sm:grid-cols-4 gap-2"
+              : "flex items-center gap-1.5 overflow-x-auto pb-0.5"
+          }`}
+        >
           {adminNavItems.map((item) => {
             const active = isActive(item.href);
             return (
@@ -142,9 +147,10 @@ export default function AdminNavbar({ adminUsername }: { adminUsername?: string 
                     : "text-gray-300 hover:text-white bg-zinc-900/70 border-zinc-800/80"
                 }`}
               >
-                <item.icon className={`size-3.5 shrink-0 ${active ? "text-[#00df82]" : "text-gray-400"}`} />
+                <item.icon
+                  className={`size-3.5 shrink-0 ${active ? "text-[#00df82]" : "text-gray-400"}`}
+                />
                 <span>{item.label}</span>
-                <span className="text-[10px] opacity-70">({item.ar})</span>
               </Link>
             );
           })}
