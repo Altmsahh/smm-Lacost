@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SMMProviderClient } from "@/lib/provider-api";
 import { REGEX } from "@/lib/validators";
+import { getClientIp } from "@/lib/request-ip";
 
 async function parseBody(req: NextRequest): Promise<Record<string, any>> {
   const contentType = req.headers.get("content-type") || "";
@@ -153,6 +154,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Not enough funds on balance" }, { status: 400 });
       }
 
+      const clientIp = getClientIp(req);
+
       // Execute in transaction: deduct balance, create order
       const newOrder = await prisma.$transaction(async (tx) => {
         await tx.user.update({
@@ -169,11 +172,12 @@ export async function POST(req: NextRequest) {
             quantity,
             charge,
             status: "pending",
+            ipAddress: clientIp,
           },
         });
       });
 
-      // If connected to remote provider, optionally forward order
+      // If connected to remote provider, optionally forward order and store external ID
       if (service.provider && service.providerServiceId) {
         try {
           const client = new SMMProviderClient(
@@ -181,11 +185,17 @@ export async function POST(req: NextRequest) {
             service.provider.apiKey,
             service.provider.username || undefined
           );
-          await client.createOrder({
+          const provResult = await client.createOrder({
             service: service.providerServiceId,
             link,
             quantity,
           });
+          if (provResult?.order) {
+            await prisma.order.update({
+              where: { id: newOrder.id },
+              data: { providerOrderId: String(provResult.order) },
+            });
+          }
         } catch (provErr) {
           console.error("Failed to forward order to remote provider:", provErr);
           // Order remains recorded in database

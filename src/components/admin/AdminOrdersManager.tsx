@@ -11,6 +11,10 @@ import {
   XCircle,
   Clock,
   AlertCircle,
+  X,
+  Globe,
+  Server,
+  Hash,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sanitizeSearchInput } from "@/lib/validators";
@@ -23,6 +27,16 @@ type OrderStatus =
   | "cancelled"
   | "refunded";
 
+type SearchField =
+  | "all"
+  | "order_id"
+  | "link"
+  | "username"
+  | "service_id"
+  | "external_id"
+  | "provider"
+  | "ip_address";
+
 interface AdminOrder {
   id: number;
   serviceId: number;
@@ -33,13 +47,54 @@ interface AdminOrder {
   startCount: number | null;
   remains: number | null;
   status: OrderStatus;
+  providerOrderId: string | null;
+  ipAddress: string | null;
   createdAt: string;
   user: {
     id: string;
     username: string;
     email: string;
   };
+  service?: {
+    id: number;
+    name: string;
+    rate: number;
+    providerServiceId?: number | null;
+    provider?: {
+      id: number;
+      name: string;
+    } | null;
+  } | null;
 }
+
+const statusNavTabs: Array<{ key: "all" | OrderStatus; label: string }> = [
+  { key: "all", label: "All" },
+  { key: "pending", label: "Pending" },
+  { key: "in_progress", label: "In Progress" },
+  { key: "completed", label: "Completed" },
+  { key: "partial", label: "Partial" },
+  { key: "cancelled", label: "Cancelled" },
+  { key: "refunded", label: "Refunded" },
+];
+
+const searchFieldOptions: Array<{
+  value: SearchField;
+  label: string;
+  placeholder: string;
+}> = [
+  {
+    value: "all",
+    label: "All Fields",
+    placeholder: "Search Order ID, link, username, service ID, external ID, provider, IP...",
+  },
+  { value: "order_id", label: "Order ID", placeholder: "Search by Order ID (e.g. 1024)..." },
+  { value: "link", label: "Link", placeholder: "Search by target URL / link..." },
+  { value: "username", label: "Username", placeholder: "Search by customer username or email..." },
+  { value: "service_id", label: "Service ID", placeholder: "Search by Service ID..." },
+  { value: "external_id", label: "External ID", placeholder: "Search by External / Provider Order ID..." },
+  { value: "provider", label: "Provider", placeholder: "Search by Provider name..." },
+  { value: "ip_address", label: "IP Address", placeholder: "Search by customer IP address..." },
+];
 
 const statusLabels: Record<OrderStatus, { label: string; badge: string }> = {
   pending: {
@@ -78,20 +133,29 @@ export default function AdminOrdersManager({
   subtitle: string;
 }) {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [searchBy, setSearchBy] = useState<SearchField>("all");
   const [statusFilter, setStatusFilter] = useState<string>(
     mode === "cancel" ? "pending" : mode === "refill" ? "completed" : "all"
   );
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  const loadOrders = async (q = search, st = statusFilter) => {
+  const loadOrders = async (
+    q = search,
+    st = statusFilter,
+    field: SearchField = searchBy
+  ) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
       if (st && st !== "all") params.set("status", st);
-      if (q.trim()) params.set("q", q.trim());
+      if (q.trim()) {
+        params.set("q", q.trim());
+        params.set("searchBy", field);
+      }
 
       const res = await fetch(`/api/admin/orders?${params.toString()}`, {
         credentials: "same-origin",
@@ -99,6 +163,9 @@ export default function AdminOrdersManager({
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setOrders(json.data);
+        if (json.counts && typeof json.counts === "object") {
+          setStatusCounts(json.counts);
+        }
       }
     } catch {
       setFeedback({ type: "err", text: "Failed to load orders from server" });
@@ -108,9 +175,12 @@ export default function AdminOrdersManager({
   };
 
   useEffect(() => {
-    loadOrders(search, statusFilter);
+    loadOrders(search, statusFilter, searchBy);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter]);
+
+  const activeSearchMeta =
+    searchFieldOptions.find((opt) => opt.value === searchBy) || searchFieldOptions[0];
 
   const handleUpdateOrder = async (
     orderId: number,
@@ -187,47 +257,104 @@ export default function AdminOrdersManager({
         </div>
       )}
 
-      {/* Search & Status Filter */}
-      <div className="flex flex-col sm:flex-row gap-3">
+      {/* Orders Status Navbar + Integrated Multi-Field Search */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-950/95 p-2 shadow-xl flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-3">
+        {/* Status Tabs Navbar */}
+        <nav
+          aria-label="Order status navigation"
+          className="flex items-center gap-1.5 overflow-x-auto pb-1 2xl:pb-0"
+        >
+          {statusNavTabs.map((tab) => {
+            const active = statusFilter === tab.key;
+            const count = statusCounts[tab.key];
+
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${
+                  active
+                    ? "bg-[#00df82] text-black border-[#00df82] shadow-[0_0_16px_rgba(0,223,130,0.28)]"
+                    : "bg-zinc-900/70 text-gray-300 border-zinc-800/90 hover:text-white hover:bg-zinc-900 hover:border-zinc-700"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {typeof count === "number" && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                      active
+                        ? "bg-black/20 text-black"
+                        : "bg-zinc-800 text-gray-400"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Search Controls inside the Same Navbar */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            loadOrders();
+            loadOrders(search, statusFilter, searchBy);
           }}
-          className="relative flex-1 flex gap-2"
+          className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 2xl:min-w-[540px]"
         >
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-gray-500" />
+          <div className="relative flex-1 flex items-center rounded-xl border border-zinc-800 bg-zinc-900/90 focus-within:ring-1 focus-within:ring-[#00df82] focus-within:border-[#00df82]/60">
+            <Search className="size-4 text-gray-500 ml-3 shrink-0" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
-              maxLength={80}
-              placeholder="Search by Order ID, username, service, or link..."
-              className="w-full h-11 pl-11 pr-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
+              maxLength={120}
+              placeholder={activeSearchMeta.placeholder}
+              className="w-full h-10 px-2.5 bg-transparent text-white text-xs sm:text-sm placeholder:text-gray-500 focus:outline-none"
             />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  loadOrders("", statusFilter, searchBy);
+                }}
+                title="Clear search"
+                className="p-1.5 mr-1 text-gray-500 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+            <div className="h-5 w-px bg-zinc-800 shrink-0" />
+            <select
+              aria-label="Search field"
+              value={searchBy}
+              onChange={(e) => {
+                const nextField = e.target.value as SearchField;
+                setSearchBy(nextField);
+                if (search.trim()) {
+                  loadOrders(search, statusFilter, nextField);
+                }
+              }}
+              className="h-10 pl-2.5 pr-3 bg-transparent text-xs font-semibold text-gray-300 hover:text-white focus:outline-none cursor-pointer"
+            >
+              {searchFieldOptions.map((opt) => (
+                <option key={opt.value} value={opt.value} className="bg-zinc-950 text-white">
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
+
           <Button
             type="submit"
-            className="h-11 px-5 bg-[#00df82] hover:bg-[#10e57a] text-black font-bold rounded-xl cursor-pointer"
+            className="h-10 px-4 bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold text-xs sm:text-sm rounded-xl cursor-pointer shrink-0"
           >
             Search
           </Button>
         </form>
-
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-11 px-4 rounded-xl border border-zinc-800 bg-zinc-950 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#00df82]"
-        >
-          <option value="all">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="in_progress">In Progress</option>
-          <option value="completed">Completed</option>
-          <option value="partial">Partial</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="refunded">Refunded</option>
-        </select>
       </div>
 
       {/* Orders Table */}
@@ -236,9 +363,9 @@ export default function AdminOrdersManager({
           <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
               <tr>
-                <th className="p-3.5">ID</th>
+                <th className="p-3.5">ID / External / IP</th>
                 <th className="p-3.5">User</th>
-                <th className="p-3.5">Service & Link</th>
+                <th className="p-3.5">Service, Provider & Link</th>
                 <th className="p-3.5">Qty / Start / Remains</th>
                 <th className="p-3.5">Charge</th>
                 <th className="p-3.5">Status</th>
@@ -263,17 +390,43 @@ export default function AdminOrdersManager({
                 orders.map((order) => {
                   const cfg = statusLabels[order.status] || statusLabels.pending;
                   const busy = updatingId === order.id;
+                  const providerName = order.service?.provider?.name;
 
                   return (
                     <tr key={order.id} className="hover:bg-zinc-900/40 transition-colors">
-                      <td className="p-3.5 font-mono font-bold text-[#00df82]">
-                        #{order.id}
+                      <td className="p-3.5 space-y-1">
+                        <div className="font-mono font-bold text-[#00df82]">
+                          #{order.id}
+                        </div>
+                        {order.providerOrderId && (
+                          <div className="flex items-center gap-1 text-[11px] font-mono text-gray-400">
+                            <Hash className="size-3 text-zinc-500 shrink-0" />
+                            <span>Ext: {order.providerOrderId}</span>
+                          </div>
+                        )}
+                        {order.ipAddress && (
+                          <div className="flex items-center gap-1 text-[11px] font-mono text-gray-500">
+                            <Globe className="size-3 text-zinc-500 shrink-0" />
+                            <span>{order.ipAddress}</span>
+                          </div>
+                        )}
                       </td>
                       <td className="p-3.5">
                         <div className="font-bold text-white">{order.user?.username}</div>
                         <div className="text-[11px] text-gray-500">{order.user?.email}</div>
                       </td>
-                      <td className="p-3.5 max-w-xs">
+                      <td className="p-3.5 max-w-xs space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-gray-300">
+                            Svc #{order.serviceId}
+                          </span>
+                          {providerName && (
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-[#00df82]/25 text-[10px] font-semibold text-[#00df82]">
+                              <Server className="size-2.5" />
+                              {providerName}
+                            </span>
+                          )}
+                        </div>
                         <div className="font-medium text-gray-200 truncate">
                           {order.serviceName}
                         </div>
@@ -281,7 +434,7 @@ export default function AdminOrdersManager({
                           href={order.link}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-[#00df82]/80 hover:text-[#00df82] mt-0.5 max-w-[240px] truncate"
+                          className="inline-flex items-center gap-1 text-xs text-[#00df82]/80 hover:text-[#00df82] max-w-[240px] truncate"
                         >
                           <ExternalLink className="size-3 shrink-0" />
                           <span className="truncate">{order.link}</span>

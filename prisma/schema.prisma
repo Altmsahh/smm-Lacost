@@ -117,6 +117,7 @@ model Order {
   remains         Int?        @default(0)
   status          OrderStatus @default(pending)
   providerOrderId String?
+  ipAddress       String?
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
 }

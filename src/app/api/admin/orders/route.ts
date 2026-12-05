@@ -1,7 +1,117 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { adminOrderUpdateSchema, sanitizeSearchInput } from "@/lib/validators";
+
+const VALID_STATUSES = [
+  "pending",
+  "in_progress",
+  "completed",
+  "partial",
+  "cancelled",
+  "refunded",
+] as const;
+
+type OrderSearchBy =
+  | "all"
+  | "order_id"
+  | "link"
+  | "username"
+  | "service_id"
+  | "external_id"
+  | "provider"
+  | "ip_address";
+
+function buildOrderSearchWhere(
+  rawQuery: string,
+  searchBy: OrderSearchBy
+): Prisma.OrderWhereInput {
+  const query = rawQuery.trim();
+  if (!query) return {};
+
+  const strippedHash = query.replace(/^#/, "");
+  const numericId = /^[1-9]\d{0,8}$/.test(strippedHash) ? Number(strippedHash) : null;
+
+  switch (searchBy) {
+    case "order_id":
+      return numericId ? { id: numericId } : { id: -1 };
+    case "link":
+      return { link: { contains: query, mode: "insensitive" } };
+    case "username":
+      return {
+        OR: [
+          { user: { username: { contains: query, mode: "insensitive" } } },
+          { user: { email: { contains: query, mode: "insensitive" } } },
+        ],
+      };
+    case "service_id":
+      return numericId
+        ? {
+            OR: [
+              { serviceId: numericId },
+              { service: { providerServiceId: numericId } },
+            ],
+          }
+        : { serviceName: { contains: query, mode: "insensitive" } };
+    case "external_id":
+      return { providerOrderId: { contains: strippedHash, mode: "insensitive" } };
+    case "provider":
+      return {
+        service: {
+          provider: {
+            name: { contains: query, mode: "insensitive" },
+          },
+        },
+      };
+    case "ip_address":
+      return { ipAddress: { contains: query, mode: "insensitive" } };
+    case "all":
+    default:
+      return {
+        OR: [
+          ...(numericId
+            ? [
+                { id: numericId },
+                { serviceId: numericId },
+                { service: { providerServiceId: numericId } },
+              ]
+            : []),
+          { link: { contains: query, mode: "insensitive" } },
+          { user: { username: { contains: query, mode: "insensitive" } } },
+          { user: { email: { contains: query, mode: "insensitive" } } },
+          { serviceName: { contains: query, mode: "insensitive" } },
+          { providerOrderId: { contains: strippedHash, mode: "insensitive" } },
+          { service: { provider: { name: { contains: query, mode: "insensitive" } } } },
+          { ipAddress: { contains: query, mode: "insensitive" } },
+        ],
+      };
+  }
+}
+
+const ORDER_ADMIN_INCLUDE = {
+  user: {
+    select: {
+      id: true,
+      username: true,
+      email: true,
+    },
+  },
+  service: {
+    select: {
+      id: true,
+      name: true,
+      rate: true,
+      providerServiceId: true,
+      provider: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.OrderInclude;
 
 export async function GET(req: NextRequest) {
   try {
@@ -13,51 +123,48 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status")?.trim() || "all";
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
+    const rawSearchBy = (searchParams.get("searchBy")?.trim() || "all") as OrderSearchBy;
 
-    const whereClause: any = {};
+    const searchWhere = buildOrderSearchWhere(query, rawSearchBy);
+    const whereClause: Prisma.OrderWhereInput = { ...searchWhere };
+
     if (
       status !== "all" &&
-      ["pending", "in_progress", "completed", "partial", "cancelled", "refunded"].includes(
-        status
-      )
+      (VALID_STATUSES as readonly string[]).includes(status)
     ) {
-      whereClause.status = status;
+      whereClause.status = status as (typeof VALID_STATUSES)[number];
     }
 
-    if (query) {
-      const numericId = Number(query);
-      whereClause.OR = [
-        ...(Number.isInteger(numericId) && numericId > 0 ? [{ id: numericId }] : []),
-        { serviceName: { contains: query, mode: "insensitive" } },
-        { link: { contains: query, mode: "insensitive" } },
-        { user: { username: { contains: query, mode: "insensitive" } } },
-        { user: { email: { contains: query, mode: "insensitive" } } },
-      ];
+    const [orders, groupedCounts] = await Promise.all([
+      prisma.order.findMany({
+        where: whereClause,
+        orderBy: { createdAt: "desc" },
+        take: 200,
+        include: ORDER_ADMIN_INCLUDE,
+      }),
+      prisma.order.groupBy({
+        by: ["status"],
+        where: searchWhere,
+        _count: { _all: true },
+      }),
+    ]);
+
+    const counts: Record<string, number> = {
+      all: 0,
+      pending: 0,
+      in_progress: 0,
+      completed: 0,
+      partial: 0,
+      cancelled: 0,
+      refunded: 0,
+    };
+
+    for (const row of groupedCounts) {
+      counts[row.status] = row._count._all;
+      counts.all += row._count._all;
     }
 
-    const orders = await prisma.order.findMany({
-      where: whereClause,
-      orderBy: { createdAt: "desc" },
-      take: 200,
-      include: {
-        user: {
-          select: {
-            id: true,
-            username: true,
-            email: true,
-          },
-        },
-        service: {
-          select: {
-            id: true,
-            name: true,
-            rate: true,
-          },
-        },
-      },
-    });
-
-    return NextResponse.json({ success: true, data: orders });
+    return NextResponse.json({ success: true, data: orders, counts });
   } catch (error) {
     console.error("GET /api/admin/orders error:", error);
     return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });
@@ -104,9 +211,7 @@ export async function PATCH(req: NextRequest) {
           ...(startCount !== undefined ? { startCount } : {}),
           ...(remains !== undefined ? { remains } : {}),
         },
-        include: {
-          user: { select: { id: true, username: true, email: true } },
-        },
+        include: ORDER_ADMIN_INCLUDE,
       });
 
       if (shouldRefund && existing.charge > 0) {

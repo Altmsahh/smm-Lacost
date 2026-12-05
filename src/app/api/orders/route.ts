@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { SMMProviderClient } from "@/lib/provider-api";
 import { orderSchema } from "@/lib/validators";
+import { getClientIp } from "@/lib/request-ip";
 
 export async function GET(req: NextRequest) {
   try {
@@ -81,6 +82,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const clientIp = getClientIp(req);
+
     // Deduct balance and create order transactionally
     const order = await prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -97,11 +100,12 @@ export async function POST(req: NextRequest) {
           quantity: qty,
           charge,
           status: "pending",
+          ipAddress: clientIp,
         },
       });
     });
 
-    // If connected to remote provider, forward order
+    // If connected to remote provider, forward order and save external order ID
     if (service.provider && service.providerServiceId) {
       try {
         const client = new SMMProviderClient(
@@ -109,11 +113,17 @@ export async function POST(req: NextRequest) {
           service.provider.apiKey,
           service.provider.username || undefined
         );
-        await client.createOrder({
+        const provResult = await client.createOrder({
           service: service.providerServiceId,
           link: link.trim(),
           quantity: qty,
         });
+        if (provResult?.order) {
+          await prisma.order.update({
+            where: { id: order.id },
+            data: { providerOrderId: String(provResult.order) },
+          });
+        }
       } catch (err) {
         console.error("Warning: Order placed locally, but provider forward failed:", err);
       }
