@@ -5,21 +5,32 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // السماح بمرور جميع نقاط نهاية الـ API الداخلية (مثل /api/auth/* و /api/v2)
+  // السماح بمرور جميع نقاط نهاية الـ API الداخلية (مثل /api/auth/* و /api/admin/* و /api/v2)
   // بينما المسار الدقيق /api يُعامل كصفحة محمية تتطلب تسجيل الدخول
   if (pathname.startsWith("/api/")) {
     return NextResponse.next();
   }
 
-  // التحقق من صلاحيات الكوكيز المشفرة (تتحقق من التوكن وصلاحية dashboard:access)
+  // التحقق من صلاحيات الكوكيز المشفرة
   const rawSession = request.cookies.get(SESSION_COOKIE_NAME)?.value;
   const session = rawSession
     ? verifySessionToken(rawSession, "dashboard:access")
     : null;
   const isAuthenticated = Boolean(session);
+  const isAdmin = Boolean(session && session.hasPermission("admin:manage"));
+
+  // حماية مسارات الأدمن (/admin و /admin/*): متاحة فقط لمن يملك صلاحية admin:manage في الكوكي
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    if (!isAdmin) {
+      return NextResponse.rewrite(new URL("/__not_found_404__", request.url), {
+        status: 404,
+      });
+    }
+    return NextResponse.next();
+  }
 
   if (isAuthenticated) {
-    // المستخدم المسجل: توجيه الصفحة الرئيسية وصفحات الدخول/التسجيل إلى لوحة التحكم /home
+    // المستخدم المسجل: توجيه الصفحة الرئيسية وصفحات الدخول/التسجيل إلى لوحة التحكم المناسبة لصلاحيته
     if (
       pathname === "/" ||
       pathname === "/login" ||
@@ -27,7 +38,9 @@ export function proxy(request: NextRequest) {
       pathname === "/signup" ||
       pathname === "/dashboard"
     ) {
-      return NextResponse.redirect(new URL("/home", request.url));
+      return NextResponse.redirect(
+        new URL(isAdmin ? "/admin" : "/home", request.url)
+      );
     }
 
     return NextResponse.next();

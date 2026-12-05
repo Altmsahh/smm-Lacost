@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import CurrencySwitcher from "@/components/CurrencySwitcher";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import AdminBadgeLink from "@/components/admin/AdminBadgeLink";
 import { authService } from "@/services";
 import { useCurrency } from "@/providers";
 import type { User } from "@/types";
@@ -87,8 +88,10 @@ export default function TopNavbar() {
           )}
         </div>
 
-        {/* Right Desktop: Currency Switcher, Language Switcher & Logout Button */}
+        {/* Right Desktop: Admin Link (if admin), Currency Switcher, Language Switcher & Logout Button */}
         <div className="hidden sm:flex items-center gap-2 sm:gap-3">
+          <AdminBadgeLink />
+
           {/* زر تحويل العملة */}
           <CurrencySwitcher compact />
 
@@ -124,6 +127,7 @@ export default function TopNavbar() {
         )}
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <AdminBadgeLink />
           {/* العملة */}
           <CurrencySwitcher compact />
           {/* اللغة */}

@@ -94,13 +94,16 @@ export async function POST(req: Request) {
       createdAt: user.createdAt,
     };
 
+    const isAdmin = user.role === "admin";
     const response = NextResponse.json(
       {
         success: true,
         message: "Login successful",
+        redirectTo: isAdmin ? "/admin" : "/home",
         user: userData,
         data: {
           user: userData,
+          redirectTo: isAdmin ? "/admin" : "/home",
         },
       },
       { status: 200 }

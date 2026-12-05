@@ -198,6 +198,39 @@ export const registerSchema = z
     }
   );
 
+// ── Admin Schemas ──
+export const adminOrderUpdateSchema = z.object({
+  orderId: z.number().int().positive(),
+  status: z
+    .enum(["pending", "in_progress", "completed", "partial", "cancelled", "refunded"])
+    .optional(),
+  startCount: z.number().int().min(0).max(100000000).optional(),
+  remains: z.number().int().min(0).max(100000000).optional(),
+});
+
+export const adminUserUpdateSchema = z.object({
+  userId: z.string().min(1),
+  balance: z.number().min(0).max(1000000).optional(),
+  addBalance: z.number().min(-100000).max(100000).optional(),
+  status: z.enum(["active", "suspended", "banned"]).optional(),
+  role: z.enum(["user", "admin"]).optional(),
+});
+
+export const adminServiceUpdateSchema = z.object({
+  serviceId: z.number().int().positive(),
+  isActive: z.boolean().optional(),
+  rate: z.number().min(0.0001).max(100000).optional(),
+  minQuantity: z.number().int().min(1).max(10000000).optional(),
+  maxQuantity: z.number().int().min(1).max(100000000).optional(),
+  name: z.string().trim().min(2).max(200).optional(),
+});
+
+export const adminTicketReplySchema = z.object({
+  ticketId: z.number().int().positive(),
+  body: z.string().trim().min(1).max(2000).optional(),
+  status: z.enum(["open", "answered", "closed"]).optional(),
+});
+
 // ── Type Exports ──
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;

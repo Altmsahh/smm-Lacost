@@ -18,11 +18,15 @@ const LoginForm = () => {
   useEffect(() => {
     let active = true;
     fetch("/api/auth/me", { credentials: "same-origin" })
-      .then((res) => {
+      .then(async (res) => {
         if (!active) return;
         if (res.ok) {
-          window.location.href = "/home";
-        } else if (res.status === 401) {
+          const adminRes = await fetch("/api/admin/verify", {
+            credentials: "same-origin",
+          });
+          if (!active) return;
+          window.location.href = adminRes.ok ? "/admin" : "/home";
+        } else if (res.status === 401 || res.status === 403) {
           localStorage.removeItem("auth_user");
           localStorage.removeItem("auth_token");
         }
@@ -72,7 +76,7 @@ const LoginForm = () => {
       }
 
       toast.success(tAuth("loginSuccess") || "تم تسجيل الدخول بنجاح");
-      window.location.href = "/home";
+      window.location.href = json.redirectTo || json.data?.redirectTo || "/home";
     } catch (error: unknown) {
       console.error("Login form error:", error);
       if (error instanceof Error) {
