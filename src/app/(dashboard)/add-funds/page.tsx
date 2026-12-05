@@ -143,7 +143,7 @@ export default function AddFundsPage() {
       }
 
       setSuccessMsg(
-        `تم تسجيل عملية الإيداع بنجاح! تم إضافة $${totalUsdWithBonus.toFixed(2)} USD إلى رصيدك.`
+        `تم تسجيل عملية الإيداع بنجاح! تم إضافة $${totalUsdWithBonus.toFixed(2)} دولار إلى رصيدك.`
       );
       setPhone("");
       setTransactionRef("");
@@ -174,7 +174,7 @@ export default function AddFundsPage() {
               </div>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  إضافة أموال (Add Funds)
+                  إضافة أموال
                 </h1>
                 <p className="text-xs sm:text-sm text-gray-400 mt-0.5">
                   شحن رصيد حسابك بأمان وسرعة فائقة بأفضل وسائل الدفع المتاحة
@@ -198,7 +198,7 @@ export default function AddFundsPage() {
             <Sparkles className="size-4 animate-pulse" />
             <span>⚡ عرض خاص: بونص تلقائي 5% إضافي عند شحن 500 جنيه مصري أو أكثر!</span>
           </div>
-          <span className="text-gray-400 font-mono">سعر الصرف: 1 USD ≈ {usdToEgpRate.toFixed(2)} EGP</span>
+          <span className="text-gray-400 font-mono">سعر الصرف: 1 دولار ≈ {usdToEgpRate.toFixed(2)} ج.م</span>
         </div>
       </div>
 
@@ -221,7 +221,7 @@ export default function AddFundsPage() {
             <div className="p-4 rounded-2xl bg-zinc-900/90 border border-zinc-700/80 flex items-center justify-between gap-3 group hover:border-[#00df82] transition-colors">
               <div className="min-w-0">
                 <span className="text-[11px] text-gray-400 block font-semibold mb-1">
-                  رقم فودافون كاش (Vodafone Cash):
+                  رقم فودافون كاش:
                 </span>
                 <span className="text-2xl sm:text-3xl font-mono font-black text-white tracking-widest drop-shadow-[0_0_8px_rgba(255,255,255,0.3)] block truncate" dir="ltr">
                   {VODAFONE_CASH_NUMBER}
@@ -338,7 +338,7 @@ export default function AddFundsPage() {
             {/* Payment Method Selector */}
             <div className="space-y-2.5">
               <label className="block text-sm font-bold text-white">
-                طريقة الدفع (Payment Method):
+                طريقة الدفع:
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
@@ -358,7 +358,7 @@ export default function AddFundsPage() {
                       فودافون كاش والمحافظ
                     </span>
                     <span className="text-[10px] text-gray-400 block truncate">
-                      Vodafone / Orange / Etisalat / WE
+                      فودافون / أورنج / اتصالات / وي
                     </span>
                   </div>
                 </button>
@@ -377,7 +377,7 @@ export default function AddFundsPage() {
                   </div>
                   <div className="min-w-0">
                     <span className="text-xs font-bold text-white block truncate">
-                      إنستاباي (InstaPay Egypt)
+                      إنستاباي مصر
                     </span>
                     <span className="text-[10px] text-gray-400 block truncate">
                       تحويل بنكي لحظي فوري
@@ -390,7 +390,7 @@ export default function AddFundsPage() {
             {/* Quick Amounts */}
             <div className="space-y-2">
               <label className="block text-xs font-semibold text-gray-300">
-                مبالغ شحن سريعة (بالجنيه المصري EGP):
+                مبالغ شحن سريعة (بالجنيه المصري):
               </label>
               <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
                 {quickAmounts.map((amt) => {
@@ -430,8 +430,8 @@ export default function AddFundsPage() {
                   required
                   className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm font-mono placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
                 />
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-mono text-gray-400 font-bold">
-                  EGP
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-bold">
+                  ج.م
                 </span>
               </div>
             </div>
@@ -442,7 +442,7 @@ export default function AddFundsPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-gray-400">القيمة الأساسية بالدولار:</span>
                   <span className="font-mono font-bold text-white text-sm">
-                    ${estimatedUsd.toFixed(2)} USD
+                    ${estimatedUsd.toFixed(2)} دولار
                   </span>
                 </div>
 
@@ -452,14 +452,14 @@ export default function AddFundsPage() {
                       <Sparkles className="size-3.5" />
                       بونص إضافي 5%:
                     </span>
-                    <span className="font-mono font-bold">+${bonusAmountUsd.toFixed(2)} USD</span>
+                    <span className="font-mono font-bold">+${bonusAmountUsd.toFixed(2)} دولار</span>
                   </div>
                 )}
 
                 <div className="flex items-center justify-between text-xs font-bold pt-1.5 border-t border-zinc-800">
                   <span className="text-gray-300">الرصيد الإجمالي الذي سيُضاف:</span>
                   <span className="font-mono font-black text-base text-[#00df82] drop-shadow-[0_0_8px_rgba(0,223,130,0.3)]">
-                    ${totalUsdWithBonus.toFixed(2)} USD
+                    ${totalUsdWithBonus.toFixed(2)} دولار
                   </span>
                 </div>
               </div>
@@ -487,7 +487,7 @@ export default function AddFundsPage() {
             {/* Transaction Reference ID */}
             <div>
               <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                رقم العملية المرجعي (Ref / كود الإشعار من الرسالة) *
+                رقم العملية المرجعي (كود الإشعار من الرسالة) *
               </label>
               <input
                 type="text"
@@ -547,7 +547,7 @@ export default function AddFundsPage() {
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Clock className="size-5 text-gray-400" />
-              سجل عمليات الإيداع السابقة (Deposit History)
+              سجل عمليات الإيداع السابقة
             </h2>
             <p className="text-xs text-gray-400 mt-0.5">
               متابعة جميع عمليات الشحن التي قمت بها على المنصة
@@ -583,7 +583,7 @@ export default function AddFundsPage() {
                       <td className="px-4 py-3 font-mono text-xs text-gray-500">#{tx.id}</td>
                       <td className="px-4 py-3 text-xs font-semibold text-gray-200">فودافون كاش</td>
                       <td className="px-4 py-3 font-mono font-bold text-[#00df82]">
-                        +${tx.amount.toFixed(2)} USD
+                        +${tx.amount.toFixed(2)} دولار
                       </td>
                       <td className="px-4 py-3 text-xs text-gray-300 max-w-sm truncate">
                         {tx.description}

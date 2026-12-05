@@ -37,7 +37,7 @@ export default function AdminBadgeLink() {
     >
       <ShieldCheck className="size-3.5" />
       <span className="hidden md:inline">لوحة الأدمن</span>
-      <span className="md:hidden">Admin</span>
+      <span className="md:hidden">الأدمن</span>
     </Link>
   );
 }

@@ -19,14 +19,14 @@ import {
 } from "lucide-react";
 
 const navItems = [
-  { label: "لوحة التحكم (Dashboard)", href: "/home", icon: LayoutDashboard },
-  { label: "طلب جديد (New Order)", href: "/new-order", icon: PlusCircle },
-  { label: "الخدمات (Services)", href: "/services", icon: Layers },
-  { label: "طلباتي (My Orders)", href: "/orders", icon: ShoppingCart },
-  { label: "تعويضات الطلبات (Refunds)", href: "/refunds", icon: RotateCcw },
-  { label: "إضافة أموال (Add Funds)", href: "/add-funds", icon: Wallet },
-  { label: "Api", href: "/api", icon: Server },
-  { label: "شروط الاستخدام (Terms)", href: "/terms", icon: ShieldCheck },
+  { label: "لوحة التحكم", href: "/home", icon: LayoutDashboard },
+  { label: "طلب جديد", href: "/new-order", icon: PlusCircle },
+  { label: "الخدمات", href: "/services", icon: Layers },
+  { label: "طلباتي", href: "/orders", icon: ShoppingCart },
+  { label: "تعويضات الطلبات", href: "/refunds", icon: RotateCcw },
+  { label: "إضافة أموال", href: "/add-funds", icon: Wallet },
+  { label: "واجهة البرمجة", href: "/api", icon: Server },
+  { label: "شروط الاستخدام", href: "/terms", icon: ShieldCheck },
 ];
 
 export default function DashboardSidebar() {
@@ -56,11 +56,11 @@ export default function DashboardSidebar() {
           </div>
           <div>
             <h1 className="text-lg font-bold tracking-tight">
-              <span className="text-[#00df82] font-black drop-shadow-[0_0_12px_rgba(0,223,130,0.45)]">SMM</span>{" "}
-              <span className="text-white">Lacost</span>
+              <span className="text-[#00df82] font-black drop-shadow-[0_0_12px_rgba(0,223,130,0.45)]">سيرفر</span>{" "}
+              <span className="text-white">لاكوست</span>
             </h1>
-            <p className="text-[10px] text-[#00df82]/80 uppercase tracking-widest font-mono font-semibold">
-              Luxury Panel
+            <p className="text-[10px] text-[#00df82]/80 font-semibold">
+              لوحة تحكم احترافية
             </p>
           </div>
         </Link>

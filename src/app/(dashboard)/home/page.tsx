@@ -112,8 +112,8 @@ export default function HomePage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 relative z-10">
           <div>
             <div className="flex items-center gap-2 mb-3">
-              <span className="inline-block text-xs font-semibold px-3 py-1 rounded-full bg-emerald-950/60 border border-[#00df82]/30 text-[#00df82] uppercase tracking-widest font-mono font-bold">
-                Lacost SMM Panel
+              <span className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-950/60 border border-[#00df82]/30 text-[#00df82]">
+                منصة لاكوست للخدمات
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-900 border border-[#00df82]/30 text-[#00df82]">
                 <span className="size-1.5 rounded-full bg-[#00df82] animate-pulse" />
@@ -162,7 +162,7 @@ export default function HomePage() {
               </div>
               <div>
                 <h3 className="text-lg font-black text-white flex items-center gap-2">
-                  إحصائيات خادم Lacost المباشرة
+                  إحصائيات خادم لاكوست المباشرة
                   <Sparkles className="size-4 text-[#00df82]" />
                 </h3>
                 <p className="text-xs text-gray-400">
@@ -180,7 +180,7 @@ export default function HomePage() {
                 href="/api"
                 className="text-xs text-gray-400 hover:text-[#00df82] flex items-center gap-1 transition-colors px-2 py-1"
               >
-                <span>توثيق الـ API</span>
+                <span>توثيق واجهة البرمجة</span>
                 <ArrowUpRight className="size-3.5" />
               </Link>
             </div>
@@ -261,10 +261,10 @@ export default function HomePage() {
                 </span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl sm:text-4xl font-black text-[#00df82] font-mono tracking-tight">
+                <span className="text-3xl sm:text-4xl font-black text-[#00df82] tracking-tight">
                   فوري
                 </span>
-                <span className="text-xs text-gray-400 font-bold">0.8s</span>
+                <span className="text-xs text-gray-400 font-bold">0.8 ثانية</span>
               </div>
               <p className="text-[11px] text-gray-400 mt-1.5 flex items-center gap-1">
                 <ShieldCheck className="size-3 text-[#00df82]" />

@@ -36,12 +36,12 @@ interface CategoryItem {
 }
 
 const fallbackCategories: CategoryItem[] = [
-  { id: 1, name: "Instagram - انستجرام", slug: "instagram" },
-  { id: 2, name: "TikTok - تيك توك", slug: "tiktok" },
-  { id: 3, name: "YouTube - يوتيوب", slug: "youtube" },
-  { id: 4, name: "Facebook - فيسبوك", slug: "facebook" },
-  { id: 5, name: "Twitter / X - تويتر", slug: "twitter" },
-  { id: 6, name: "Telegram - تليجرام", slug: "telegram" },
+  { id: 1, name: "انستجرام", slug: "instagram" },
+  { id: 2, name: "تيك توك", slug: "tiktok" },
+  { id: 3, name: "يوتيوب", slug: "youtube" },
+  { id: 4, name: "فيسبوك", slug: "facebook" },
+  { id: 5, name: "منصة X (تويتر)", slug: "twitter" },
+  { id: 6, name: "تليجرام", slug: "telegram" },
 ];
 
 const fallbackServices: ServiceItem[] = [
@@ -358,17 +358,17 @@ export default function NewOrderPage() {
       <div>
         <h1 className="text-2xl sm:text-3xl font-extrabold flex items-center gap-2.5 text-white">
           <ShoppingCart className="size-7 text-gray-400" />
-          طلب جديد (New Order)
+          طلب جديد
         </h1>
         <p className="text-sm text-gray-400 mt-1">
-          اختر المنصة أو ابحث برقم الخدمة ID، وضع الرابط والكمية لتقديم الطلب فوراً
+          اختر المنصة أو ابحث برقم الخدمة، وضع الرابط والكمية لتقديم الطلب فوراً
         </p>
       </div>
 
       {/* Platform Icons Selector */}
       <div className="space-y-3">
         <label className="block text-sm font-bold text-white">
-          اختر المنصة (Select Platform):
+          اختر المنصة:
         </label>
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5">
           {platforms.map((p) => {
@@ -410,7 +410,7 @@ export default function NewOrderPage() {
         {/* Category */}
         <div>
           <label className="block text-sm font-semibold mb-2 text-white">
-            القسم (Category)
+            القسم
           </label>
           <select
             value={selectedCategory}
@@ -433,7 +433,7 @@ export default function NewOrderPage() {
         <div>
           <div className="flex items-center justify-between mb-2">
             <label className="text-sm font-semibold text-white">
-              الخدمة (Service)
+              الخدمة
             </label>
             <span className="text-xs text-gray-400">
               ({visibleServices.length} خدمة متوفرة)
@@ -459,7 +459,7 @@ export default function NewOrderPage() {
                   }
                 }
               }}
-              placeholder="اكتب رقم الخدمة (ID) للوصول المباشر أو ابحث بالاسم..."
+              placeholder="اكتب رقم الخدمة للوصول المباشر أو ابحث بالاسم..."
               className="w-full h-10 pr-10 pl-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-xs placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400"
             />
           </div>
@@ -474,7 +474,7 @@ export default function NewOrderPage() {
             <option value="">— اختر الخدمة المطلوبة —</option>
             {visibleServices.map((svc) => (
               <option key={svc.id} value={svc.id}>
-                [ID: {svc.id}] — {svc.name} — {formatAmount(svc.rate)} / 1K
+                [رقم: {svc.id}] — {svc.name} — {formatAmount(svc.rate)} / 1,000
               </option>
             ))}
           </select>
@@ -484,7 +484,7 @@ export default function NewOrderPage() {
         {currentService && (
           <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 text-sm space-y-2">
             <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
-              <span className="text-gray-400">رقم الخدمة (Service ID):</span>
+              <span className="text-gray-400">رقم الخدمة:</span>
               <span className="font-mono font-bold text-white px-2.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-xs">
                 #{currentService.id}
               </span>
@@ -513,7 +513,7 @@ export default function NewOrderPage() {
         {/* Link Input */}
         <div>
           <label className="block text-sm font-semibold mb-2 text-white">
-            الرابط (Link) <ExternalLink className="inline size-3.5 mr-1 text-gray-400" />
+            الرابط <ExternalLink className="inline size-3.5 mr-1 text-gray-400" />
           </label>
           <input
             type="url"
@@ -534,7 +534,7 @@ export default function NewOrderPage() {
         {/* Quantity Input */}
         <div>
           <label className="block text-sm font-semibold mb-2 text-white">
-            الكمية (Quantity)
+            الكمية
           </label>
           <input
             type="number"
@@ -620,10 +620,10 @@ export default function NewOrderPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white tracking-tight">
-                  <span className="text-[#00df82] font-black">SMM</span> Lacost
+                  <span className="text-[#00df82] font-black">سيرفر</span> لاكوست
                 </h3>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950/60 text-[#00df82] border border-[#00df82]/40 font-semibold">
-                  Luxury Server
+                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/60 text-[#00df82] border border-[#00df82]/40 font-semibold">
+                  خادم احترافي
                 </span>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">
@@ -642,7 +642,7 @@ export default function NewOrderPage() {
               <div>
                 <h4 className="text-lg font-bold text-white">تم إرسال طلبك بنجاح!</h4>
                 <p className="text-xs text-gray-400 mt-1">
-                  رقم معرف الطلب (Order ID):{" "}
+                  رقم الطلب:{" "}
                   <strong className="text-white font-mono">#{orderSuccessData.orderId}</strong>
                 </p>
               </div>
@@ -709,7 +709,7 @@ export default function NewOrderPage() {
                   </div>
 
                   <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800/80">
-                    <span className="text-gray-400 block font-semibold mb-0.5">السعر / 1K:</span>
+                    <span className="text-gray-400 block font-semibold mb-0.5">السعر لكل 1,000:</span>
                     <span className="text-white font-bold font-mono text-sm">
                       {currentService ? formatAmount(currentService.rate) : "—"}
                     </span>

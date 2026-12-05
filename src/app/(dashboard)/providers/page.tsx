@@ -338,14 +338,14 @@ export default function ApiAndProvidersPage() {
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  <span className="text-[#00df82] font-black drop-shadow-[0_0_10px_rgba(0,223,130,0.4)]">SMM</span> Lacost API
+                  <span className="text-[#00df82] font-black drop-shadow-[0_0_10px_rgba(0,223,130,0.4)]">واجهة برمجة</span> لاكوست
                 </h1>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-950/70 border border-[#00df82]/40 text-[#00df82]">
-                  v2.0 Standard
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-950/70 border border-[#00df82]/40 text-[#00df82]">
+                  الإصدار الثاني القياسي
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-gray-400 mt-1.5 max-w-2xl leading-relaxed">
-                واجهة برمجية متكاملة للربط المباشر مع سيرفرات الـ SMM، تدعم سحب وتحديث الخدمات بنسبة ربح 30%، وتنفيذ الطلبات والاستعلام آلياً بالكامل.
+                واجهة برمجية متكاملة للربط المباشر مع السيرفر، تدعم سحب وتحديث الخدمات، وتنفيذ الطلبات والاستعلام عنها آلياً بالكامل.
               </p>
             </div>
           </div>
@@ -353,10 +353,10 @@ export default function ApiAndProvidersPage() {
           {/* Key Specs Pills */}
           <div className="flex flex-wrap gap-2 text-xs">
             <div className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-gray-300">
-              <span className="text-gray-500">HTTP Method:</span> <strong className="text-white">POST</strong>
+              <span className="text-gray-500">نوع الطلب:</span> <strong className="text-white font-mono">POST</strong>
             </div>
             <div className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-gray-300">
-              <span className="text-gray-500">Response:</span> <strong className="text-white">JSON</strong>
+              <span className="text-gray-500">صيغة الرد:</span> <strong className="text-white font-mono">JSON</strong>
             </div>
           </div>
         </div>
@@ -366,7 +366,7 @@ export default function ApiAndProvidersPage() {
           {/* API URL */}
           <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] text-gray-500 uppercase font-semibold">رابط الـ API المباشر (API URL)</p>
+              <p className="text-[11px] text-gray-500 font-semibold">رابط الاتصال البرمجي المباشر</p>
               <p className="text-xs sm:text-sm font-mono text-white truncate" dir="ltr">
                 {apiEndpointUrl}
               </p>
@@ -383,7 +383,7 @@ export default function ApiAndProvidersPage() {
           {/* User API Key */}
           <div className="p-3.5 rounded-2xl bg-zinc-950/80 border border-zinc-800 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] text-gray-500 uppercase font-semibold">مفتاح الـ API الخاص بك (Your API Key)</p>
+              <p className="text-[11px] text-gray-500 font-semibold">مفتاح البرمجة الخاص بك</p>
               <p className="text-xs sm:text-sm font-mono text-white truncate" dir="ltr">
                 {myApiKey || "جاري جلب المفتاح..."}
               </p>
@@ -421,7 +421,7 @@ export default function ApiAndProvidersPage() {
           }`}
         >
           <BookOpen className="size-4" />
-          <span>وثائق الـ API (Documentation)</span>
+          <span>دليل وتوثيق الواجهة البرمجية</span>
         </button>
 
         {isAdmin && (
@@ -447,7 +447,7 @@ export default function ApiAndProvidersPage() {
           }`}
         >
           <Code className="size-4" />
-          <span>أمثلة برمجية (cURL, PHP, Python, JS)</span>
+          <span>أمثلة برمجية جاهزة للربط</span>
         </button>
       </div>
 
@@ -458,26 +458,26 @@ export default function ApiAndProvidersPage() {
           <div className="bg-zinc-900/70 p-6 rounded-2xl border border-zinc-800 space-y-4">
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
               <Key className="size-5 text-gray-400" />
-              المعاملات العامة (General Parameters)
+              المعاملات العامة
             </h2>
             <div className="overflow-x-auto rounded-xl border border-zinc-800">
               <table className="w-full text-sm">
                 <thead className="bg-zinc-950 text-gray-400 text-right border-b border-zinc-800">
                   <tr>
-                    <th className="p-3.5 font-semibold">المعامل (Parameter)</th>
-                    <th className="p-3.5 font-semibold">النوع (Type)</th>
-                    <th className="p-3.5 font-semibold">الوصف (Description)</th>
+                    <th className="p-3.5 font-semibold">المعامل</th>
+                    <th className="p-3.5 font-semibold">النوع</th>
+                    <th className="p-3.5 font-semibold">الوصف</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/60">
                   <tr className="hover:bg-zinc-800/30">
                     <td className="p-3.5 font-mono text-white font-bold">key</td>
-                    <td className="p-3.5 text-gray-400 font-mono text-xs">string</td>
-                    <td className="p-3.5 text-gray-300">مفتاح الـ API الخاص بحسابك على SMM Lacost</td>
+                    <td className="p-3.5 text-gray-400 text-xs">نص</td>
+                    <td className="p-3.5 text-gray-300">مفتاح البرمجة الخاص بحسابك على سيرفر لاكوست</td>
                   </tr>
                   <tr className="hover:bg-zinc-800/30">
                     <td className="p-3.5 font-mono text-white font-bold">action</td>
-                    <td className="p-3.5 text-gray-400 font-mono text-xs">string</td>
+                    <td className="p-3.5 text-gray-400 text-xs">نص</td>
                     <td className="p-3.5 text-gray-300">اسم الأمر المطلوب تنفيذه: <code className="text-white bg-zinc-800 px-1.5 py-0.5 rounded">services</code>, <code className="text-white bg-zinc-800 px-1.5 py-0.5 rounded">add</code>, <code className="text-white bg-zinc-800 px-1.5 py-0.5 rounded">status</code>, <code className="text-white bg-zinc-800 px-1.5 py-0.5 rounded">balance</code></td>
                   </tr>
                 </tbody>
@@ -490,7 +490,7 @@ export default function ApiAndProvidersPage() {
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 rounded-lg bg-zinc-800 font-mono text-xs font-bold text-white">POST</span>
-                <h3 className="text-base font-bold text-white">قائمة الخدمات المتاحة (Service List)</h3>
+                <h3 className="text-base font-bold text-white">قائمة الخدمات المتاحة</h3>
               </div>
               <span className="text-xs font-mono text-gray-400">action: services</span>
             </div>
@@ -508,7 +508,7 @@ export default function ApiAndProvidersPage() {
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">key</td>
                     <td className="p-3.5 text-gray-400 text-xs">اختياري</td>
-                    <td className="p-3.5 text-gray-300">مفتاح الـ API الخاص بك</td>
+                    <td className="p-3.5 text-gray-300">مفتاح البرمجة الخاص بك</td>
                   </tr>
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">action</td>
@@ -519,7 +519,7 @@ export default function ApiAndProvidersPage() {
               </table>
             </div>
 
-            <p className="text-xs text-gray-400 font-semibold mt-2">نموذج الاستجابة (Example Response):</p>
+            <p className="text-xs text-gray-400 font-semibold mt-2">نموذج الاستجابة:</p>
             <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
 {`[
   {
@@ -544,7 +544,7 @@ export default function ApiAndProvidersPage() {
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 rounded-lg bg-zinc-800 font-mono text-xs font-bold text-white">POST</span>
-                <h3 className="text-base font-bold text-white">إرسال طلب جديد (Add Order)</h3>
+                <h3 className="text-base font-bold text-white">إرسال طلب جديد</h3>
               </div>
               <span className="text-xs font-mono text-gray-400">action: add</span>
             </div>
@@ -562,7 +562,7 @@ export default function ApiAndProvidersPage() {
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">key</td>
                     <td className="p-3.5 text-white font-semibold text-xs">إجباري</td>
-                    <td className="p-3.5 text-gray-300">مفتاح الـ API الخاص بك</td>
+                    <td className="p-3.5 text-gray-300">مفتاح البرمجة الخاص بك</td>
                   </tr>
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">action</td>
@@ -572,7 +572,7 @@ export default function ApiAndProvidersPage() {
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">service</td>
                     <td className="p-3.5 text-white font-semibold text-xs">إجباري</td>
-                    <td className="p-3.5 text-gray-300">رقم معرف الخدمة (Service ID)</td>
+                    <td className="p-3.5 text-gray-300">رقم الخدمة</td>
                   </tr>
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">link</td>
@@ -588,7 +588,7 @@ export default function ApiAndProvidersPage() {
               </table>
             </div>
 
-            <p className="text-xs text-gray-400 font-semibold mt-2">نموذج الاستجابة الناجحة (Success):</p>
+            <p className="text-xs text-gray-400 font-semibold mt-2">نموذج الاستجابة الناجحة:</p>
             <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-green-400 overflow-x-auto" dir="ltr">
 {`{
   "order": 14205
@@ -601,7 +601,7 @@ export default function ApiAndProvidersPage() {
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 rounded-lg bg-zinc-800 font-mono text-xs font-bold text-white">POST</span>
-                <h3 className="text-base font-bold text-white">الاستعلام عن حالة الطلب (Order Status)</h3>
+                <h3 className="text-base font-bold text-white">الاستعلام عن حالة الطلب</h3>
               </div>
               <span className="text-xs font-mono text-gray-400">action: status</span>
             </div>
@@ -617,7 +617,7 @@ export default function ApiAndProvidersPage() {
                 <tbody className="divide-y divide-zinc-800/60">
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">order</td>
-                    <td className="p-3.5 text-gray-300">رقم الطلب (Order ID) للاستعلام عن طلب مفرد</td>
+                    <td className="p-3.5 text-gray-300">رقم الطلب للاستعلام عن طلب مفرد</td>
                   </tr>
                   <tr>
                     <td className="p-3.5 font-mono text-white font-bold">orders</td>
@@ -644,7 +644,7 @@ export default function ApiAndProvidersPage() {
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 rounded-lg bg-zinc-800 font-mono text-xs font-bold text-white">POST</span>
-                <h3 className="text-base font-bold text-white">الاستعلام عن الرصيد (User Balance)</h3>
+                <h3 className="text-base font-bold text-white">الاستعلام عن الرصيد</h3>
               </div>
               <span className="text-xs font-mono text-gray-400">action: balance</span>
             </div>
@@ -670,7 +670,7 @@ export default function ApiAndProvidersPage() {
                   <Plus className="size-5 text-gray-400" />
                   ربط سيرفر خارجي جديد
                 </h2>
-                <span className="text-xs text-gray-400 font-mono">سيرفر خارجي (Lacost Provider)</span>
+                <span className="text-xs text-gray-400">سيرفر مزود خارجي</span>
               </div>
 
               {formMsg && (
@@ -693,14 +693,14 @@ export default function ApiAndProvidersPage() {
               <form onSubmit={handleSaveProvider} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                    اسم المزود (Provider Name) *
+                    اسم المزود *
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     maxLength={60}
-                    placeholder="مثال: Lacost Main Provider"
+                    placeholder="مثال: المزود الرئيسي"
                     className="w-full h-10 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-gray-400"
                     required
                   />
@@ -708,7 +708,7 @@ export default function ApiAndProvidersPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                    رابط الـ API للسيرفر (API URL) *
+                    رابط الواجهة البرمجية للسيرفر *
                   </label>
                   <input
                     type="url"
@@ -728,7 +728,7 @@ export default function ApiAndProvidersPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                    مفتاح الـ API على السيرفر الخارجي (API Key) *
+                    مفتاح البرمجة على السيرفر الخارجي *
                   </label>
                   <input
                     type="text"
@@ -745,7 +745,7 @@ export default function ApiAndProvidersPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                    اسم المستخدم (Username) - اختياري
+                    اسم المستخدم - اختياري
                   </label>
                   <input
                     type="text"
@@ -938,12 +938,12 @@ export default function ApiAndProvidersPage() {
                   <table className="w-full text-sm">
                     <thead className="sticky top-0 bg-zinc-950 text-gray-400 border-b border-zinc-800">
                       <tr>
-                        <th className="text-right px-4 py-3 font-medium">ID</th>
-                        <th className="text-right px-4 py-3 font-medium">القسم (Category)</th>
+                        <th className="text-right px-4 py-3 font-medium">المعرف</th>
+                        <th className="text-right px-4 py-3 font-medium">القسم</th>
                         <th className="text-right px-4 py-3 font-medium">اسم الخدمة</th>
                         <th className="text-center px-4 py-3 font-medium">سعر السيرفر</th>
                         <th className="text-center px-4 py-3 font-medium">سعر البيع لديك</th>
-                        <th className="text-center px-4 py-3 font-medium">الحدود (Min/Max)</th>
+                        <th className="text-center px-4 py-3 font-medium">الحد الأدنى / الأقصى</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -980,7 +980,7 @@ export default function ApiAndProvidersPage() {
             <div>
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
                 <Terminal className="size-5 text-gray-400" />
-                أمثلة كود جاهزة للربط (Code Snippets)
+                أمثلة برمجية جاهزة للربط
               </h2>
               <p className="text-xs text-gray-400 mt-0.5">
                 يمكنك نسخ الأكواد مباشرة واستخدامها في موقعك أو سكربتك الخاص
@@ -1007,14 +1007,14 @@ export default function ApiAndProvidersPage() {
           {/* cURL Example */}
           {codeLang === "curl" && (
             <div className="space-y-4">
-              <p className="text-xs text-gray-300 font-semibold">1. الاستعلام عن الرصيد (cURL):</p>
+              <p className="text-xs text-gray-300 font-semibold">1. الاستعلام عن الرصيد:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
 {`curl -X POST "${apiEndpointUrl}" \\
   -d "key=${myApiKey || "YOUR_API_KEY"}" \\
   -d "action=balance"`}
               </pre>
 
-              <p className="text-xs text-gray-300 font-semibold mt-4">2. إنشاء طلب جديد (cURL):</p>
+              <p className="text-xs text-gray-300 font-semibold mt-4">2. إنشاء طلب جديد:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
 {`curl -X POST "${apiEndpointUrl}" \\
   -d "key=${myApiKey || "YOUR_API_KEY"}" \\
@@ -1057,7 +1057,7 @@ print_r($result);
           {/* Python Example */}
           {codeLang === "python" && (
             <div className="space-y-4">
-              <p className="text-xs text-gray-300 font-semibold">تنفيذ الطلبات بواسطة Python (requests):</p>
+              <p className="text-xs text-gray-300 font-semibold">تنفيذ الطلبات بلغة بايثون:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
 {`import requests
 
@@ -1080,7 +1080,7 @@ print("Order ID:", data.get("order"))`}
           {/* Node.js Example */}
           {codeLang === "node" && (
             <div className="space-y-4">
-              <p className="text-xs text-gray-300 font-semibold">استخدام Node.js / JavaScript Fetch:</p>
+              <p className="text-xs text-gray-300 font-semibold">تنفيذ الطلبات بلغة جافاسكربت:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
 {`const params = new URLSearchParams({
   key: "${myApiKey || "YOUR_API_KEY"}",

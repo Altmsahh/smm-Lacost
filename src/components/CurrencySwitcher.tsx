@@ -28,7 +28,7 @@ export default function CurrencySwitcher({ compact = false, showRate = true }: C
           `}
           title="الدولار الأمريكي"
         >
-          USD $
+          دولار $
         </button>
         <button
           type="button"
@@ -43,7 +43,7 @@ export default function CurrencySwitcher({ compact = false, showRate = true }: C
           `}
           title="الجنيه المصري"
         >
-          EGP ج.م
+          جنيه ج.م
         </button>
       </div>
     );
@@ -52,9 +52,9 @@ export default function CurrencySwitcher({ compact = false, showRate = true }: C
   return (
     <div className="p-3 rounded-2xl bg-zinc-900/90 border border-zinc-800/80 shadow-md space-y-2">
       <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold text-gray-400 flex items-center gap-1.5 uppercase tracking-wider">
+        <span className="text-[11px] font-bold text-gray-400 flex items-center gap-1.5">
           <ArrowLeftRight className="size-3 text-gray-500" />
-          العملة (Currency)
+          العملة
         </span>
         {showRate && (
           <span className="text-[10px] font-mono text-gray-400" title="سعر الصرف العالمي المباشر">

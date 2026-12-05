@@ -73,7 +73,7 @@ export default function OrdersPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2.5 text-white">
           <ShoppingCart className="size-6 text-gray-400" />
-          طلباتي (My Orders)
+          طلباتي
         </h1>
         <p className="text-sm text-gray-400 mt-1">
           تتبع حالة طلباتك وتاريخ تنفيذها

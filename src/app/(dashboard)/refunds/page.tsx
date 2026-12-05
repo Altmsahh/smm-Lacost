@@ -33,7 +33,7 @@ export default function RefundsPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2.5 text-white">
           <RotateCcw className="size-6 text-gray-400" />
-          تعويضات الطلبات (Refunds)
+          تعويضات الطلبات
         </h1>
         <p className="text-sm text-gray-400 mt-1">
           طلب تعويض أو استرداد للمبالغ المتبقية للطلبات الجزئية أو الملغاة
@@ -46,8 +46,8 @@ export default function RefundsPage() {
         <div className="text-sm text-gray-400 leading-relaxed">
           <p className="font-bold text-white mb-1">سياسة التعويض</p>
           <p>
-            التعويضات متاحة فقط للطلبات التي حالتها <strong>مكتمل جزئياً (Partial)</strong> أو{" "}
-            <strong>ملغي (Cancelled)</strong>. يتم احتساب مبلغ التعويض وفقاً للكمية المتبقية غير المنفذة وإرجاع الرصيد لحسابك.
+            التعويضات متاحة فقط للطلبات التي حالتها <strong>مكتمل جزئياً</strong> أو{" "}
+            <strong>ملغي</strong>. يتم احتساب مبلغ التعويض وفقاً للكمية المتبقية غير المنفذة وإرجاع الرصيد لحسابك.
           </p>
         </div>
       </div>

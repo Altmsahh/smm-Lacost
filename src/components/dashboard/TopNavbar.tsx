@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import CurrencySwitcher from "@/components/CurrencySwitcher";
-import LanguageSwitcher from "@/components/LanguageSwitcher";
 import AdminBadgeLink from "@/components/admin/AdminBadgeLink";
 import { authService } from "@/services";
 import { useCurrency } from "@/providers";
@@ -57,8 +56,8 @@ export default function TopNavbar() {
               </div>
             </div>
             <span className="text-sm font-bold tracking-tight text-white flex items-center gap-1">
-              <span className="text-[#00df82] font-black drop-shadow-[0_0_8px_rgba(0,223,130,0.45)]">SMM</span>
-              <span>Lacost</span>
+              <span className="text-[#00df82] font-black drop-shadow-[0_0_8px_rgba(0,223,130,0.45)]">سيرفر</span>
+              <span>لاكوست</span>
             </span>
           </Link>
 
@@ -88,18 +87,12 @@ export default function TopNavbar() {
           )}
         </div>
 
-        {/* Right Desktop: Admin Link (if admin), Currency Switcher, Language Switcher & Logout Button */}
+        {/* Right Desktop: Admin Link (if admin), Currency Switcher & Logout Button */}
         <div className="hidden sm:flex items-center gap-2 sm:gap-3">
           <AdminBadgeLink />
 
           {/* زر تحويل العملة */}
           <CurrencySwitcher compact />
-
-          {/* فاصل جمالي بسيط */}
-          <div className="h-5 w-px bg-zinc-800" />
-
-          {/* زر تغيير اللغة */}
-          <LanguageSwitcher />
 
           {/* فاصل جمالي */}
           <div className="h-5 w-px bg-zinc-800" />
@@ -130,8 +123,6 @@ export default function TopNavbar() {
           <AdminBadgeLink />
           {/* العملة */}
           <CurrencySwitcher compact />
-          {/* اللغة */}
-          <LanguageSwitcher />
         </div>
 
         {/* زر تسجيل الخروج */}

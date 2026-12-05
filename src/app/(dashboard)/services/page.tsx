@@ -24,12 +24,12 @@ interface CategoryItem {
 
 const fallbackCategories: CategoryItem[] = [
   { id: 0, name: "الكل", slug: "all" },
-  { id: 1, name: "Instagram", slug: "instagram" },
-  { id: 2, name: "TikTok", slug: "tiktok" },
-  { id: 3, name: "YouTube", slug: "youtube" },
-  { id: 4, name: "Facebook", slug: "facebook" },
-  { id: 5, name: "Twitter / X", slug: "twitter" },
-  { id: 6, name: "Telegram", slug: "telegram" },
+  { id: 1, name: "انستجرام", slug: "instagram" },
+  { id: 2, name: "تيك توك", slug: "tiktok" },
+  { id: 3, name: "يوتيوب", slug: "youtube" },
+  { id: 4, name: "فيسبوك", slug: "facebook" },
+  { id: 5, name: "منصة X (تويتر)", slug: "twitter" },
+  { id: 6, name: "تليجرام", slug: "telegram" },
 ];
 
 const fallbackServices: ServiceItem[] = [
@@ -40,7 +40,7 @@ const fallbackServices: ServiceItem[] = [
   { id: 5, categoryId: 2, name: "متابعين تيك توك [جودة فائقة]", rate: 1.20, minQuantity: 100, maxQuantity: 50000 },
   { id: 6, categoryId: 2, name: "لايكات تيك توك [بدء فوري]", rate: 0.40, minQuantity: 50, maxQuantity: 100000 },
   { id: 7, categoryId: 2, name: "مشاهدات تيك توك [حقيقية]", rate: 0.08, minQuantity: 500, maxQuantity: 5000000 },
-  { id: 8, categoryId: 2, name: "مشاركات تيك توك (Shares)", rate: 0.60, minQuantity: 100, maxQuantity: 100000 },
+  { id: 8, categoryId: 2, name: "مشاركات تيك توك", rate: 0.60, minQuantity: 100, maxQuantity: 100000 },
   { id: 9, categoryId: 3, name: "مشتركين يوتيوب [عدم نقص]", rate: 3.00, minQuantity: 50, maxQuantity: 10000 },
   { id: 10, categoryId: 3, name: "مشاهدات يوتيوب [احتباس عالي]", rate: 1.50, minQuantity: 100, maxQuantity: 100000 },
   { id: 11, categoryId: 3, name: "لايكات يوتيوب", rate: 1.00, minQuantity: 50, maxQuantity: 50000 },
@@ -117,7 +117,7 @@ export default function ServicesPage() {
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2.5 text-white">
           <Layers className="size-6 text-gray-400" />
-          قائمة الخدمات (Services)
+          قائمة الخدمات
         </h1>
         <p className="text-sm text-gray-400 mt-1">
           استعرض جميع الخدمات والأسعار المتوفرة في منصة لاكوست
@@ -132,7 +132,7 @@ export default function ServicesPage() {
           value={search}
           onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
           maxLength={80}
-          placeholder="ابحث برقم الخدمة (ID) أو بالاسم..."
+          placeholder="ابحث برقم الخدمة أو بالاسم..."
           className="w-full h-11 pr-11 pl-4 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500/50"
         />
       </div>
@@ -165,7 +165,7 @@ export default function ServicesPage() {
               <tr className="bg-zinc-950/80 border-b border-zinc-800 text-gray-400">
                 <th className="text-right px-4 py-3.5 font-medium w-16">المعرف</th>
                 <th className="text-right px-4 py-3.5 font-medium">اسم الخدمة</th>
-                <th className="text-center px-4 py-3.5 font-medium w-36">السعر / 1K ({symbol})</th>
+                <th className="text-center px-4 py-3.5 font-medium w-36">السعر لكل 1,000 ({symbol})</th>
                 <th className="text-center px-4 py-3.5 font-medium w-28">الحد الأدنى</th>
                 <th className="text-center px-4 py-3.5 font-medium w-28">الحد الأقصى</th>
                 <th className="text-center px-4 py-3.5 font-medium w-20">تفاصيل</th>
