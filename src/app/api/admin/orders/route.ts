@@ -118,13 +118,14 @@ function buildSecondaryFiltersWhere(params: {
   providerId: string;
   serviceId: string;
   mode: string;
-  charge: string;
+  chargeFrom: string;
+  chargeTo: string;
 }): {
   conditions: Prisma.OrderWhereInput[];
   orderBy: Prisma.OrderOrderByWithRelationInput;
 } {
   const conditions: Prisma.OrderWhereInput[] = [];
-  let orderBy: Prisma.OrderOrderByWithRelationInput = { createdAt: "desc" };
+  const orderBy: Prisma.OrderOrderByWithRelationInput = { createdAt: "desc" };
 
   if (params.providerId === "local") {
     conditions.push({ service: { providerId: null } });
@@ -152,25 +153,16 @@ function buildSecondaryFiltersWhere(params: {
     });
   }
 
-  switch (params.charge) {
-    case "lt_1":
-      conditions.push({ charge: { lt: 1 } });
-      break;
-    case "1_5":
-      conditions.push({ charge: { gte: 1, lt: 5 } });
-      break;
-    case "5_20":
-      conditions.push({ charge: { gte: 5, lte: 20 } });
-      break;
-    case "gt_20":
-      conditions.push({ charge: { gt: 20 } });
-      break;
-    case "high_to_low":
-      orderBy = { charge: "desc" };
-      break;
-    case "low_to_high":
-      orderBy = { charge: "asc" };
-      break;
+  const decimalRegex = /^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$/;
+  const chargeRange: Prisma.FloatFilter = {};
+  if (decimalRegex.test(params.chargeFrom)) {
+    chargeRange.gte = Number(params.chargeFrom);
+  }
+  if (decimalRegex.test(params.chargeTo)) {
+    chargeRange.lte = Number(params.chargeTo);
+  }
+  if (chargeRange.gte !== undefined || chargeRange.lte !== undefined) {
+    conditions.push({ charge: chargeRange });
   }
 
   return { conditions, orderBy };
@@ -190,14 +182,16 @@ export async function GET(req: NextRequest) {
     const providerId = searchParams.get("providerId")?.trim() || "all";
     const serviceId = searchParams.get("serviceId")?.trim() || "all";
     const mode = searchParams.get("mode")?.trim() || "all";
-    const charge = searchParams.get("charge")?.trim() || "all";
+    const chargeFrom = searchParams.get("chargeFrom")?.trim() || "";
+    const chargeTo = searchParams.get("chargeTo")?.trim() || "";
 
     const searchWhere = buildOrderSearchWhere(query, rawSearchBy);
     const { conditions: secondaryConditions, orderBy } = buildSecondaryFiltersWhere({
       providerId,
       serviceId,
       mode,
-      charge,
+      chargeFrom,
+      chargeTo,
     });
 
     const baseAndConditions: Prisma.OrderWhereInput[] = [

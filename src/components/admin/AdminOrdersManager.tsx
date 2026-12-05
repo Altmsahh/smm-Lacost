@@ -160,9 +160,19 @@ export default function AdminOrdersManager({
   const [providerFilter, setProviderFilter] = useState<string>("all");
   const [serviceFilter, setServiceFilter] = useState<string>("all");
   const [modeFilter, setModeFilter] = useState<string>("all");
-  const [chargeFilter, setChargeFilter] = useState<string>("all");
+  const [chargeFrom, setChargeFrom] = useState<string>("");
+  const [chargeTo, setChargeTo] = useState<string>("");
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const sanitizeDecimalInput = (raw: string): string => {
+    const cleaned = raw.replace(/[^0-9.]/g, "");
+    const parts = cleaned.split(".");
+    if (parts.length > 2) {
+      return `${parts[0]}.${parts.slice(1).join("")}`.slice(0, 11);
+    }
+    return cleaned.slice(0, 11);
+  };
 
   const loadOrders = async (
     q = search,
@@ -171,7 +181,8 @@ export default function AdminOrdersManager({
     prov = providerFilter,
     svc = serviceFilter,
     ordMode = modeFilter,
-    chg = chargeFilter
+    cFrom = chargeFrom,
+    cTo = chargeTo
   ) => {
     setLoading(true);
     try {
@@ -184,7 +195,8 @@ export default function AdminOrdersManager({
       if (prov !== "all") params.set("providerId", prov);
       if (svc !== "all") params.set("serviceId", svc);
       if (ordMode !== "all") params.set("mode", ordMode);
-      if (chg !== "all") params.set("charge", chg);
+      if (cFrom.trim()) params.set("chargeFrom", cFrom.trim());
+      if (cTo.trim()) params.set("chargeTo", cTo.trim());
 
       const res = await fetch(`/api/admin/orders?${params.toString()}`, {
         credentials: "same-origin",
@@ -219,16 +231,18 @@ export default function AdminOrdersManager({
       providerFilter,
       serviceFilter,
       modeFilter,
-      chargeFilter
+      chargeFrom,
+      chargeTo
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter, providerFilter, serviceFilter, modeFilter, chargeFilter]);
+  }, [statusFilter, providerFilter, serviceFilter, modeFilter]);
 
   const hasSecondaryFilters =
     providerFilter !== "all" ||
     serviceFilter !== "all" ||
     modeFilter !== "all" ||
-    chargeFilter !== "all";
+    chargeFrom.trim() !== "" ||
+    chargeTo.trim() !== "";
 
   const activeSearchMeta =
     searchFieldOptions.find((opt) => opt.value === searchBy) || searchFieldOptions[0];
@@ -474,27 +488,57 @@ export default function AdminOrdersManager({
           </select>
         </div>
 
-        {/* Charge Menu */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[175px] flex-1 sm:flex-initial">
+        {/* Charge Range Menu (From - To) */}
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadOrders(
+              search,
+              statusFilter,
+              searchBy,
+              providerFilter,
+              serviceFilter,
+              modeFilter,
+              chargeFrom,
+              chargeTo
+            );
+          }}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors flex-1 sm:flex-initial"
+        >
           <DollarSign className="size-3.5 text-[#00df82] shrink-0" />
           <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
             Charge:
           </span>
-          <select
-            aria-label="Filter or sort by charge"
-            value={chargeFilter}
-            onChange={(e) => setChargeFilter(e.target.value)}
-            className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer"
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label="Charge from"
+            value={chargeFrom}
+            onChange={(e) => setChargeFrom(sanitizeDecimalInput(e.target.value))}
+            placeholder="From"
+            pattern="^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$"
+            maxLength={11}
+            className="w-20 h-7 px-2 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
+          />
+          <span className="text-xs text-gray-500 font-bold">-</span>
+          <input
+            type="text"
+            inputMode="decimal"
+            aria-label="Charge to"
+            value={chargeTo}
+            onChange={(e) => setChargeTo(sanitizeDecimalInput(e.target.value))}
+            placeholder="To"
+            pattern="^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$"
+            maxLength={11}
+            className="w-20 h-7 px-2 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
+          />
+          <button
+            type="submit"
+            className="h-7 px-2.5 rounded-lg bg-[#00df82]/15 hover:bg-[#00df82] border border-[#00df82]/40 text-[#00df82] hover:text-black text-[11px] font-bold transition-colors cursor-pointer shrink-0"
           >
-            <option value="all" className="bg-zinc-950 text-white">All Charges</option>
-            <option value="lt_1" className="bg-zinc-950 text-white">Under $1.00</option>
-            <option value="1_5" className="bg-zinc-950 text-white">$1.00 - $5.00</option>
-            <option value="5_20" className="bg-zinc-950 text-white">$5.00 - $20.00</option>
-            <option value="gt_20" className="bg-zinc-950 text-white">Over $20.00</option>
-            <option value="high_to_low" className="bg-zinc-950 text-white">Sort: High to Low</option>
-            <option value="low_to_high" className="bg-zinc-950 text-white">Sort: Low to High</option>
-          </select>
-        </div>
+            Apply
+          </button>
+        </form>
 
         {hasSecondaryFilters && (
           <button
@@ -503,7 +547,9 @@ export default function AdminOrdersManager({
               setProviderFilter("all");
               setServiceFilter("all");
               setModeFilter("all");
-              setChargeFilter("all");
+              setChargeFrom("");
+              setChargeTo("");
+              loadOrders(search, statusFilter, searchBy, "all", "all", "all", "", "");
             }}
             className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-red-800/60 bg-red-950/40 hover:bg-red-900/50 text-red-300 text-xs font-bold transition-colors cursor-pointer ml-auto"
           >
