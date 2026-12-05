@@ -21,11 +21,11 @@ interface OrderItem {
 
 const statusConfig: Record<OrderStatus, { label: string; color: string }> = {
   pending: { label: "قيد الانتظار", color: "bg-zinc-800 text-gray-300 border-zinc-700" },
-  processing: { label: "قيد المعالجة", color: "bg-cyan-950/40 text-cyan-400 border-cyan-800/40" },
   in_progress: { label: "قيد التنفيذ", color: "bg-blue-950/40 text-blue-400 border-blue-800/40" },
   completed: { label: "مكتمل", color: "bg-emerald-950/40 text-emerald-400 border-emerald-800/40" },
   partial: { label: "مكتمل جزئياً", color: "bg-orange-950/40 text-orange-400 border-orange-800/40" },
   cancelled: { label: "ملغي", color: "bg-red-950/40 text-red-400 border-red-800/40" },
+  processing: { label: "قيد المعالجة", color: "bg-cyan-950/40 text-cyan-400 border-cyan-800/40" },
   refunded: { label: "تم التعويض", color: "bg-purple-950/40 text-purple-400 border-purple-800/40" },
 };
 

@@ -87,11 +87,11 @@ interface FilterServiceOption {
 const statusNavTabs: Array<{ key: "all" | OrderStatus; label: string }> = [
   { key: "all", label: "All" },
   { key: "pending", label: "Pending" },
-  { key: "processing", label: "Processing" },
   { key: "in_progress", label: "In Progress" },
   { key: "completed", label: "Completed" },
   { key: "partial", label: "Partial" },
   { key: "cancelled", label: "Cancelled" },
+  { key: "processing", label: "Processing" },
   { key: "refunded", label: "Refunded" },
 ];
 
@@ -790,11 +790,11 @@ export default function AdminOrdersManager({
                             className="h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none focus:border-[#00df82]"
                           >
                             <option value="pending">Pending</option>
-                            <option value="processing">Processing</option>
                             <option value="in_progress">In Progress</option>
                             <option value="completed">Completed</option>
                             <option value="partial">Partial</option>
                             <option value="cancelled">Cancel & Refund</option>
+                            <option value="processing">Processing</option>
                             <option value="refunded">Mark Refunded</option>
                           </select>
 
