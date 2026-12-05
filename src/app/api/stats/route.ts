@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     const userActiveOrders = await prisma.order.count({
       where: {
         userId,
-        status: { in: ["pending", "in_progress"] },
+        status: { in: ["pending", "processing", "in_progress"] },
       },
     });
     const userCompletedOrders = await prisma.order.count({

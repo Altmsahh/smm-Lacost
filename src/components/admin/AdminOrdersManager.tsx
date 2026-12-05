@@ -25,6 +25,7 @@ import { sanitizeSearchInput } from "@/lib/validators";
 
 type OrderStatus =
   | "pending"
+  | "processing"
   | "in_progress"
   | "completed"
   | "partial"
@@ -86,6 +87,7 @@ interface FilterServiceOption {
 const statusNavTabs: Array<{ key: "all" | OrderStatus; label: string }> = [
   { key: "all", label: "All" },
   { key: "pending", label: "Pending" },
+  { key: "processing", label: "Processing" },
   { key: "in_progress", label: "In Progress" },
   { key: "completed", label: "Completed" },
   { key: "partial", label: "Partial" },
@@ -116,6 +118,10 @@ const statusLabels: Record<OrderStatus, { label: string; badge: string }> = {
   pending: {
     label: "Pending",
     badge: "bg-amber-950/50 text-amber-300 border-amber-700/50",
+  },
+  processing: {
+    label: "Processing",
+    badge: "bg-cyan-950/50 text-cyan-300 border-cyan-700/50",
   },
   in_progress: {
     label: "In Progress",
@@ -784,6 +790,7 @@ export default function AdminOrdersManager({
                             className="h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none focus:border-[#00df82]"
                           >
                             <option value="pending">Pending</option>
+                            <option value="processing">Processing</option>
                             <option value="in_progress">In Progress</option>
                             <option value="completed">Completed</option>
                             <option value="partial">Partial</option>

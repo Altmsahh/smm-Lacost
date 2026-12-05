@@ -5,7 +5,7 @@ import { ShoppingCart, ExternalLink, Search, RefreshCw } from "lucide-react";
 import { useCurrency } from "@/providers";
 import { sanitizeSearchInput } from "@/lib/validators";
 
-type OrderStatus = "pending" | "in_progress" | "completed" | "partial" | "cancelled" | "refunded";
+type OrderStatus = "pending" | "processing" | "in_progress" | "completed" | "partial" | "cancelled" | "refunded";
 
 interface OrderItem {
   id: number;
@@ -21,6 +21,7 @@ interface OrderItem {
 
 const statusConfig: Record<OrderStatus, { label: string; color: string }> = {
   pending: { label: "قيد الانتظار", color: "bg-zinc-800 text-gray-300 border-zinc-700" },
+  processing: { label: "قيد المعالجة", color: "bg-cyan-950/40 text-cyan-400 border-cyan-800/40" },
   in_progress: { label: "قيد التنفيذ", color: "bg-blue-950/40 text-blue-400 border-blue-800/40" },
   completed: { label: "مكتمل", color: "bg-emerald-950/40 text-emerald-400 border-emerald-800/40" },
   partial: { label: "مكتمل جزئياً", color: "bg-orange-950/40 text-orange-400 border-orange-800/40" },

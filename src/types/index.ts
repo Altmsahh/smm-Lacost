@@ -37,6 +37,7 @@ export interface Service {
 // ── Orders ──
 export type OrderStatus =
   | "pending"
+  | "processing"
   | "in_progress"
   | "completed"
   | "partial"

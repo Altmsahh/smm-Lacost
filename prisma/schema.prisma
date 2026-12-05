@@ -25,6 +25,7 @@ enum UserStatus {
 
 enum OrderStatus {
   pending
+  processing
   in_progress
   completed
   partial

@@ -202,7 +202,7 @@ export const registerSchema = z
 export const adminOrderUpdateSchema = z.object({
   orderId: z.number().int().positive(),
   status: z
-    .enum(["pending", "in_progress", "completed", "partial", "cancelled", "refunded"])
+    .enum(["pending", "processing", "in_progress", "completed", "partial", "cancelled", "refunded"])
     .optional(),
   startCount: z.number().int().min(0).max(100000000).optional(),
   remains: z.number().int().min(0).max(100000000).optional(),

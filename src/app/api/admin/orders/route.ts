@@ -6,6 +6,7 @@ import { adminOrderUpdateSchema, sanitizeSearchInput } from "@/lib/validators";
 
 const VALID_STATUSES = [
   "pending",
+  "processing",
   "in_progress",
   "completed",
   "partial",
@@ -238,6 +239,7 @@ export async function GET(req: NextRequest) {
     const counts: Record<string, number> = {
       all: 0,
       pending: 0,
+      processing: 0,
       in_progress: 0,
       completed: 0,
       partial: 0,
