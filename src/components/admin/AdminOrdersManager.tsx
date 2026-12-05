@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ShoppingCart,
   Search,
@@ -18,6 +18,7 @@ import {
   Layers,
   SlidersHorizontal,
   DollarSign,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { sanitizeSearchInput } from "@/lib/validators";
@@ -162,6 +163,8 @@ export default function AdminOrdersManager({
   const [modeFilter, setModeFilter] = useState<string>("all");
   const [chargeFrom, setChargeFrom] = useState<string>("");
   const [chargeTo, setChargeTo] = useState<string>("");
+  const [chargeMenuOpen, setChargeMenuOpen] = useState<boolean>(false);
+  const chargeMenuRef = useRef<HTMLDivElement>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -237,12 +240,39 @@ export default function AdminOrdersManager({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [statusFilter, providerFilter, serviceFilter, modeFilter]);
 
+  useEffect(() => {
+    if (!chargeMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (chargeMenuRef.current && !chargeMenuRef.current.contains(e.target as Node)) {
+        setChargeMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setChargeMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [chargeMenuOpen]);
+
   const hasSecondaryFilters =
     providerFilter !== "all" ||
     serviceFilter !== "all" ||
     modeFilter !== "all" ||
     chargeFrom.trim() !== "" ||
     chargeTo.trim() !== "";
+
+  const chargeSummary = (() => {
+    const f = chargeFrom.trim();
+    const t = chargeTo.trim();
+    if (f && t) return `$${f} - $${t}`;
+    if (f) return `From $${f}`;
+    if (t) return `Up to $${t}`;
+    return "All Charges";
+  })();
 
   const activeSearchMeta =
     searchFieldOptions.find((opt) => opt.value === searchBy) || searchFieldOptions[0];
@@ -488,57 +518,126 @@ export default function AdminOrdersManager({
           </select>
         </div>
 
-        {/* Charge Range Menu (From - To) */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            loadOrders(
-              search,
-              statusFilter,
-              searchBy,
-              providerFilter,
-              serviceFilter,
-              modeFilter,
-              chargeFrom,
-              chargeTo
-            );
-          }}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors flex-1 sm:flex-initial"
-        >
-          <DollarSign className="size-3.5 text-[#00df82] shrink-0" />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
-            Charge:
-          </span>
-          <input
-            type="text"
-            inputMode="decimal"
-            aria-label="Charge from"
-            value={chargeFrom}
-            onChange={(e) => setChargeFrom(sanitizeDecimalInput(e.target.value))}
-            placeholder="From"
-            pattern="^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$"
-            maxLength={11}
-            className="w-20 h-7 px-2 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
-          />
-          <span className="text-xs text-gray-500 font-bold">-</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            aria-label="Charge to"
-            value={chargeTo}
-            onChange={(e) => setChargeTo(sanitizeDecimalInput(e.target.value))}
-            placeholder="To"
-            pattern="^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$"
-            maxLength={11}
-            className="w-20 h-7 px-2 rounded-lg border border-zinc-800 bg-zinc-950 text-xs font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
-          />
+        {/* Charge Dropdown Menu (From - To) */}
+        <div ref={chargeMenuRef} className="relative min-w-[175px] flex-1 sm:flex-initial">
           <button
-            type="submit"
-            className="h-7 px-2.5 rounded-lg bg-[#00df82]/15 hover:bg-[#00df82] border border-[#00df82]/40 text-[#00df82] hover:text-black text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+            type="button"
+            aria-expanded={chargeMenuOpen}
+            aria-label="Filter by charge range"
+            onClick={() => setChargeMenuOpen((prev) => !prev)}
+            className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+              chargeMenuOpen || chargeFrom.trim() || chargeTo.trim()
+                ? "border-[#00df82]/50 bg-zinc-900 text-white"
+                : "border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 text-white"
+            }`}
           >
-            Apply
+            <span className="flex items-center gap-2 min-w-0">
+              <DollarSign className="size-3.5 text-[#00df82] shrink-0" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
+                Charge:
+              </span>
+              <span className="text-xs font-semibold text-white truncate">
+                {chargeSummary}
+              </span>
+            </span>
+            <ChevronDown
+              className={`size-3.5 text-gray-400 shrink-0 transition-transform ${
+                chargeMenuOpen ? "rotate-180 text-[#00df82]" : ""
+              }`}
+            />
           </button>
-        </form>
+
+          {chargeMenuOpen && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setChargeMenuOpen(false);
+                loadOrders(
+                  search,
+                  statusFilter,
+                  searchBy,
+                  providerFilter,
+                  serviceFilter,
+                  modeFilter,
+                  chargeFrom,
+                  chargeTo
+                );
+              }}
+              className="absolute left-0 top-full mt-2 z-50 w-64 rounded-2xl border border-zinc-800 bg-zinc-950 p-3.5 shadow-2xl shadow-black/80 space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-white">Charge Range (USD)</span>
+                <span className="text-[10px] font-mono text-gray-500">From / To</span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    From
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Charge from"
+                    value={chargeFrom}
+                    onChange={(e) => setChargeFrom(sanitizeDecimalInput(e.target.value))}
+                    placeholder="0.00"
+                    pattern="^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$"
+                    maxLength={11}
+                    className="w-full h-9 px-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-xs font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    To
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    aria-label="Charge to"
+                    value={chargeTo}
+                    onChange={(e) => setChargeTo(sanitizeDecimalInput(e.target.value))}
+                    placeholder="100.00"
+                    pattern="^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$"
+                    maxLength={11}
+                    className="w-full h-9 px-2.5 rounded-xl border border-zinc-800 bg-zinc-900 text-xs font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="submit"
+                  className="flex-1 h-8 rounded-xl bg-[#00df82] hover:bg-[#10e57a] text-black text-xs font-extrabold transition-colors cursor-pointer"
+                >
+                  Apply
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChargeFrom("");
+                    setChargeTo("");
+                    setChargeMenuOpen(false);
+                    loadOrders(
+                      search,
+                      statusFilter,
+                      searchBy,
+                      providerFilter,
+                      serviceFilter,
+                      modeFilter,
+                      "",
+                      ""
+                    );
+                  }}
+                  className="h-8 px-3 rounded-xl border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-gray-300 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
 
         {hasSecondaryFilters && (
           <button
