@@ -204,6 +204,7 @@ export const adminOrderUpdateSchema = z.object({
   status: z
     .enum(["pending", "processing", "in_progress", "completed", "partial", "cancelled", "refunded"])
     .optional(),
+  link: httpUrlSchema.optional(),
   startCount: z.number().int().min(0).max(100000000).optional(),
   remains: z.number().int().min(0).max(100000000).optional(),
 });

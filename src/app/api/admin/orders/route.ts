@@ -280,7 +280,7 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { orderId, status, startCount, remains } = validation.data;
+    const { orderId, status, link, startCount, remains } = validation.data;
 
     const existing = await prisma.order.findUnique({
       where: { id: orderId },
@@ -291,35 +291,64 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    const shouldRefund =
-      (status === "cancelled" || status === "refunded") &&
-      existing.status !== "cancelled" &&
-      existing.status !== "refunded";
+    const isAlreadyRefunded =
+      existing.status === "cancelled" || existing.status === "refunded";
+
+    const shouldFullRefund =
+      (status === "cancelled" || status === "refunded") && !isAlreadyRefunded;
+
+    const effectiveRemains =
+      status === "completed" && remains === undefined ? 0 : remains;
+
+    const partialRefundAmount =
+      status === "partial" &&
+      !isAlreadyRefunded &&
+      existing.status !== "partial" &&
+      typeof effectiveRemains === "number" &&
+      effectiveRemains > 0 &&
+      existing.quantity > 0 &&
+      existing.charge > 0
+        ? Math.min(
+            existing.charge,
+            parseFloat(
+              (
+                (existing.charge * Math.min(effectiveRemains, existing.quantity)) /
+                existing.quantity
+              ).toFixed(4)
+            )
+          )
+        : 0;
+
+    const refundAmount = shouldFullRefund ? existing.charge : partialRefundAmount;
 
     const updated = await prisma.$transaction(async (tx) => {
       const updatedOrder = await tx.order.update({
         where: { id: orderId },
         data: {
           ...(status !== undefined ? { status } : {}),
+          ...(link !== undefined ? { link: link.trim() } : {}),
           ...(startCount !== undefined ? { startCount } : {}),
-          ...(remains !== undefined ? { remains } : {}),
+          ...(effectiveRemains !== undefined ? { remains: effectiveRemains } : {}),
         },
         include: ORDER_ADMIN_INCLUDE,
       });
 
-      if (shouldRefund && existing.charge > 0) {
+      if (refundAmount > 0) {
         await tx.user.update({
           where: { id: existing.userId },
-          data: { balance: { increment: existing.charge } },
+          data: { balance: { increment: refundAmount } },
         });
         await tx.transaction.create({
           data: {
             userId: existing.userId,
             type: "refund",
-            amount: existing.charge,
+            amount: refundAmount,
             balanceBefore: existing.user.balance,
-            balanceAfter: existing.user.balance + existing.charge,
-            description: `Admin auto-refund for order #${existing.id} (${status})`,
+            balanceAfter: existing.user.balance + refundAmount,
+            description:
+              status === "partial"
+                ? `Admin partial refund for order #${existing.id} (remains: ${effectiveRemains})`
+                : `Admin auto-refund for order #${existing.id} (${status})`,
           },
         });
       }
@@ -329,9 +358,10 @@ export async function PATCH(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: shouldRefund
-        ? "Order updated and amount refunded to customer balance"
-        : "Order updated successfully",
+      message:
+        refundAmount > 0
+          ? `Order updated and $${refundAmount.toFixed(4)} refunded to customer balance`
+          : "Order updated successfully",
       data: updated,
     });
   } catch (error) {

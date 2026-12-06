@@ -12,16 +12,28 @@ import {
   Clock,
   AlertCircle,
   X,
-  Globe,
   Server,
-  Hash,
   Layers,
   SlidersHorizontal,
   DollarSign,
   ChevronDown,
+  ChevronRight,
+  Eye,
+  Link2,
+  Play,
+  PieChart,
+  Gauge,
+  MoreVertical,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { sanitizeSearchInput } from "@/lib/validators";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { httpUrlSchema, sanitizeSearchInput } from "@/lib/validators";
 
 type OrderStatus =
   | "pending"
@@ -55,6 +67,7 @@ interface AdminOrder {
   providerOrderId: string | null;
   ipAddress: string | null;
   createdAt: string;
+  updatedAt?: string;
   user: {
     id: string;
     username: string;
@@ -145,6 +158,21 @@ const statusLabels: Record<OrderStatus, { label: string; badge: string }> = {
   },
 };
 
+type ActionDialogMode =
+  | "details"
+  | "edit_link"
+  | "set_start_count"
+  | "set_partial"
+  | "set_remains"
+  | "cancel_refund";
+
+const changeStatusChoices: Array<{ key: OrderStatus; label: string }> = [
+  { key: "pending", label: "Pending" },
+  { key: "in_progress", label: "In Progress" },
+  { key: "processing", label: "Processing" },
+  { key: "completed", label: "Complete" },
+];
+
 export default function AdminOrdersManager({
   mode = "all",
   title,
@@ -171,6 +199,20 @@ export default function AdminOrdersManager({
   const [chargeTo, setChargeTo] = useState<string>("");
   const [chargeMenuOpen, setChargeMenuOpen] = useState<boolean>(false);
   const chargeMenuRef = useRef<HTMLDivElement>(null);
+  const [actionsMenu, setActionsMenu] = useState<{
+    order: AdminOrder;
+    top?: number;
+    bottom?: number;
+    right: number;
+  } | null>(null);
+  const [statusSubmenuOpen, setStatusSubmenuOpen] = useState(false);
+  const actionsMenuRef = useRef<HTMLDivElement>(null);
+  const [activeDialog, setActiveDialog] = useState<{
+    mode: ActionDialogMode;
+    order: AdminOrder;
+  } | null>(null);
+  const [dialogInput, setDialogInput] = useState<string>("");
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -264,6 +306,67 @@ export default function AdminOrdersManager({
     };
   }, [chargeMenuOpen]);
 
+  useEffect(() => {
+    if (!actionsMenu) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
+        setActionsMenu(null);
+        setStatusSubmenuOpen(false);
+      }
+    };
+    const handleEscOrScroll = (e: KeyboardEvent | Event) => {
+      if (e instanceof KeyboardEvent && e.key !== "Escape") return;
+      setActionsMenu(null);
+      setStatusSubmenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscOrScroll);
+    window.addEventListener("scroll", handleEscOrScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscOrScroll);
+      window.removeEventListener("scroll", handleEscOrScroll, true);
+    };
+  }, [actionsMenu]);
+
+  const openActionsDropdown = (
+    e: React.MouseEvent<HTMLButtonElement>,
+    order: AdminOrder
+  ) => {
+    e.stopPropagation();
+    if (actionsMenu?.order.id === order.id) {
+      setActionsMenu(null);
+      setStatusSubmenuOpen(false);
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const openUp = window.innerHeight - rect.bottom < 320;
+    const right = Math.max(12, window.innerWidth - rect.right);
+    setStatusSubmenuOpen(false);
+    setActionsMenu({
+      order,
+      top: openUp ? undefined : rect.bottom + 6,
+      bottom: openUp ? window.innerHeight - rect.top + 6 : undefined,
+      right,
+    });
+  };
+
+  const openActionModal = (modalMode: ActionDialogMode, order: AdminOrder) => {
+    setActionsMenu(null);
+    setStatusSubmenuOpen(false);
+    setDialogError(null);
+    if (modalMode === "edit_link") {
+      setDialogInput(order.link);
+    } else if (modalMode === "set_start_count") {
+      setDialogInput(String(order.startCount ?? 0));
+    } else if (modalMode === "set_partial" || modalMode === "set_remains") {
+      setDialogInput(String(order.remains ?? 0));
+    } else {
+      setDialogInput("");
+    }
+    setActiveDialog({ mode: modalMode, order });
+  };
+
   const hasSecondaryFilters =
     providerFilter !== "all" ||
     serviceFilter !== "all" ||
@@ -285,8 +388,8 @@ export default function AdminOrdersManager({
 
   const handleUpdateOrder = async (
     orderId: number,
-    patch: { status?: OrderStatus; startCount?: number; remains?: number }
-  ) => {
+    patch: { status?: OrderStatus; link?: string; startCount?: number; remains?: number }
+  ): Promise<boolean> => {
     setUpdatingId(orderId);
     setFeedback(null);
     try {
@@ -299,16 +402,63 @@ export default function AdminOrdersManager({
       const json = await res.json();
       if (!res.ok || !json.success) {
         setFeedback({ type: "err", text: json.error || "Failed to update order" });
-      } else {
-        setFeedback({ type: "ok", text: json.message || "Order updated successfully" });
-        setOrders((prev) =>
-          prev.map((o) => (o.id === orderId ? { ...o, ...json.data } : o))
-        );
+        return false;
       }
+      setFeedback({ type: "ok", text: json.message || "Order updated successfully" });
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, ...json.data } : o))
+      );
+      return true;
     } catch {
       setFeedback({ type: "err", text: "Server connection error" });
+      return false;
     } finally {
       setUpdatingId(null);
+    }
+  };
+
+  const handleActionDialogSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeDialog) return;
+    const { mode: modalMode, order } = activeDialog;
+    setDialogError(null);
+
+    if (modalMode === "edit_link") {
+      const parsed = httpUrlSchema.safeParse(dialogInput);
+      if (!parsed.success) {
+        setDialogError("Please enter a valid http:// or https:// URL");
+        return;
+      }
+      const ok = await handleUpdateOrder(order.id, { link: parsed.data });
+      if (ok) setActiveDialog(null);
+      return;
+    }
+
+    if (modalMode === "set_start_count" || modalMode === "set_remains" || modalMode === "set_partial") {
+      const trimmed = dialogInput.trim();
+      if (!/^(?:0|[1-9]\d{0,8})$/.test(trimmed)) {
+        setDialogError("Please enter a valid non-negative integer");
+        return;
+      }
+      const numVal = Number(trimmed);
+      if (modalMode === "set_partial" && numVal > order.quantity) {
+        setDialogError(`Remains cannot exceed order quantity (${order.quantity.toLocaleString()})`);
+        return;
+      }
+      const patch =
+        modalMode === "set_start_count"
+          ? { startCount: numVal }
+          : modalMode === "set_remains"
+          ? { remains: numVal }
+          : { status: "partial" as OrderStatus, remains: numVal };
+      const ok = await handleUpdateOrder(order.id, patch);
+      if (ok) setActiveDialog(null);
+      return;
+    }
+
+    if (modalMode === "cancel_refund") {
+      const ok = await handleUpdateOrder(order.id, { status: "cancelled" });
+      if (ok) setActiveDialog(null);
     }
   };
 
@@ -670,26 +820,30 @@ export default function AdminOrdersManager({
           <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
               <tr>
-                <th className="p-3.5">ID / External / IP</th>
-                <th className="p-3.5">User</th>
-                <th className="p-3.5">Service, Provider & Link</th>
-                <th className="p-3.5">Qty / Start / Remains</th>
-                <th className="p-3.5">Charge</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5">Actions</th>
+                <th className="p-3.5 whitespace-nowrap">ID</th>
+                <th className="p-3.5 whitespace-nowrap">User</th>
+                <th className="p-3.5 whitespace-nowrap">Link</th>
+                <th className="p-3.5 whitespace-nowrap">Start Count</th>
+                <th className="p-3.5 whitespace-nowrap">Quantity</th>
+                <th className="p-3.5 whitespace-nowrap">Service</th>
+                <th className="p-3.5 whitespace-nowrap">Status</th>
+                <th className="p-3.5 whitespace-nowrap">Remains</th>
+                <th className="p-3.5 whitespace-nowrap">Created</th>
+                <th className="p-3.5 whitespace-nowrap">Mode</th>
+                <th className="p-3.5 whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="p-10 text-center text-gray-400">
+                  <td colSpan={11} className="p-10 text-center text-gray-400">
                     <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
                     Loading orders...
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="p-10 text-center text-gray-500">
+                  <td colSpan={11} className="p-10 text-center text-gray-500">
                     No matching orders found.
                   </td>
                 </tr>
@@ -699,45 +853,66 @@ export default function AdminOrdersManager({
                   const busy = updatingId === order.id;
                   const providerName = order.service?.provider?.name;
                   const isAutoMode = Boolean(order.providerOrderId || order.service?.providerId);
+                  const menuOpenForRow = actionsMenu?.order.id === order.id;
 
                   return (
                     <tr key={order.id} className="hover:bg-zinc-900/40 transition-colors">
-                      <td className="p-3.5 space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-mono font-bold text-[#00df82]">
-                            #{order.id}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${
-                              isAutoMode
-                                ? "bg-blue-950/50 text-blue-300 border-blue-800/50"
-                                : "bg-zinc-900 text-gray-400 border-zinc-800"
-                            }`}
-                          >
-                            {isAutoMode ? "Auto" : "Manual"}
-                          </span>
+                      {/* 1. ID */}
+                      <td className="p-3.5 whitespace-nowrap space-y-0.5">
+                        <div className="font-mono font-bold text-[#00df82]">
+                          #{order.id}
                         </div>
                         {order.providerOrderId && (
-                          <div className="flex items-center gap-1 text-[11px] font-mono text-gray-400">
-                            <Hash className="size-3 text-zinc-500 shrink-0" />
-                            <span>Ext: {order.providerOrderId}</span>
-                          </div>
-                        )}
-                        {order.ipAddress && (
-                          <div className="flex items-center gap-1 text-[11px] font-mono text-gray-500">
-                            <Globe className="size-3 text-zinc-500 shrink-0" />
-                            <span>{order.ipAddress}</span>
+                          <div className="text-[10px] font-mono text-gray-400">
+                            Ext #{order.providerOrderId}
                           </div>
                         )}
                       </td>
-                      <td className="p-3.5">
+
+                      {/* 2. User */}
+                      <td className="p-3.5 whitespace-nowrap">
                         <div className="font-bold text-white">{order.user?.username}</div>
-                        <div className="text-[11px] text-gray-500">{order.user?.email}</div>
+                        {order.ipAddress && (
+                          <div className="text-[10px] font-mono text-gray-500">
+                            {order.ipAddress}
+                          </div>
+                        )}
                       </td>
-                      <td className="p-3.5 max-w-xs space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
+
+                      {/* 3. Link */}
+                      <td className="p-3.5 max-w-[200px]">
+                        <a
+                          href={order.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={order.link}
+                          className="inline-flex items-center gap-1 text-xs text-[#00df82]/85 hover:text-[#00df82] max-w-[190px]"
+                        >
+                          <ExternalLink className="size-3 shrink-0" />
+                          <span className="truncate font-mono">{order.link}</span>
+                        </a>
+                      </td>
+
+                      {/* 4. Start Count */}
+                      <td className="p-3.5 font-mono text-xs text-gray-200 whitespace-nowrap">
+                        {(order.startCount ?? 0).toLocaleString()}
+                      </td>
+
+                      {/* 5. Quantity */}
+                      <td className="p-3.5 whitespace-nowrap">
+                        <div className="font-mono text-xs font-bold text-white">
+                          {order.quantity.toLocaleString()}
+                        </div>
+                        <div className="font-mono text-[10px] text-[#00df82]/90">
+                          ${order.charge.toFixed(4)}
+                        </div>
+                      </td>
+
+                      {/* 6. Service */}
+                      <td className="p-3.5 max-w-[220px] space-y-1">
+                        <div className="flex flex-wrap items-center gap-1">
                           <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-gray-300">
-                            Svc #{order.serviceId}
+                            #{order.serviceId}
                           </span>
                           {providerName && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-[#00df82]/25 text-[10px] font-semibold text-[#00df82]">
@@ -746,87 +921,70 @@ export default function AdminOrdersManager({
                             </span>
                           )}
                         </div>
-                        <div className="font-medium text-gray-200 truncate">
+                        <div className="text-xs font-medium text-gray-200 truncate" title={order.serviceName}>
                           {order.serviceName}
                         </div>
-                        <a
-                          href={order.link}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-[#00df82]/80 hover:text-[#00df82] max-w-[240px] truncate"
-                        >
-                          <ExternalLink className="size-3 shrink-0" />
-                          <span className="truncate">{order.link}</span>
-                        </a>
                       </td>
-                      <td className="p-3.5 font-mono text-xs space-y-0.5">
-                        <div className="text-white font-bold">
-                          {order.quantity.toLocaleString()}
-                        </div>
-                        <div className="text-gray-400">
-                          Start: {order.startCount ?? 0} | Remains: {order.remains ?? 0}
-                        </div>
-                      </td>
-                      <td className="p-3.5 font-mono font-bold text-[#00df82]">
-                        ${order.charge.toFixed(4)}
-                      </td>
-                      <td className="p-3.5">
+
+                      {/* 7. Status */}
+                      <td className="p-3.5 whitespace-nowrap">
                         <span
                           className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border ${cfg.badge}`}
                         >
                           {cfg.label}
                         </span>
                       </td>
-                      <td className="p-3.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <select
-                            disabled={busy}
-                            value={order.status}
-                            onChange={(e) =>
-                              handleUpdateOrder(order.id, {
-                                status: e.target.value as OrderStatus,
-                              })
-                            }
-                            className="h-8 px-2 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white focus:outline-none focus:border-[#00df82]"
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="in_progress">In Progress</option>
-                            <option value="completed">Completed</option>
-                            <option value="partial">Partial</option>
-                            <option value="cancelled">Cancel & Refund</option>
-                            <option value="processing">Processing</option>
-                            <option value="refunded">Mark Refunded</option>
-                          </select>
 
-                          {order.status !== "completed" && (
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                handleUpdateOrder(order.id, {
-                                  status: "completed",
-                                  remains: 0,
-                                })
-                              }
-                              className="px-2.5 py-1 rounded-lg bg-emerald-950/70 hover:bg-emerald-900 border border-[#00df82]/40 text-[#00df82] text-[11px] font-bold cursor-pointer"
-                            >
-                              Complete
-                            </button>
-                          )}
+                      {/* 8. Remains */}
+                      <td className="p-3.5 font-mono text-xs text-gray-200 whitespace-nowrap">
+                        {(order.remains ?? 0).toLocaleString()}
+                      </td>
 
-                          {order.status !== "cancelled" && order.status !== "refunded" && (
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                handleUpdateOrder(order.id, {
-                                  status: mode === "refill" ? "refunded" : "cancelled",
-                                })
-                              }
-                              className="px-2.5 py-1 rounded-lg bg-red-950/60 hover:bg-red-900/70 border border-red-800/60 text-red-300 text-[11px] font-bold cursor-pointer"
-                            >
-                              {mode === "refill" ? "Refill / Refund" : "Cancel & Refund"}
-                            </button>
-                          )}
+                      {/* 9. Created */}
+                      <td className="p-3.5 whitespace-nowrap font-mono text-[11px] text-gray-400">
+                        <div>{new Date(order.createdAt).toLocaleDateString("en-US")}</div>
+                        <div className="text-[10px] text-gray-500">
+                          {new Date(order.createdAt).toLocaleTimeString("en-US", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
                         </div>
+                      </td>
+
+                      {/* 10. Mode */}
+                      <td className="p-3.5 whitespace-nowrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
+                            isAutoMode
+                              ? "bg-blue-950/50 text-blue-300 border-blue-800/50"
+                              : "bg-zinc-900 text-gray-300 border-zinc-800"
+                          }`}
+                        >
+                          {isAutoMode ? "Auto" : "Manual"}
+                        </span>
+                      </td>
+
+                      {/* 11. Actions Dropdown Menu Trigger */}
+                      <td className="p-3.5 whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-expanded={menuOpenForRow}
+                          onClick={(e) => openActionsDropdown(e, order)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                            menuOpenForRow
+                              ? "bg-[#00df82] text-black border-[#00df82]"
+                              : "bg-zinc-900 hover:bg-zinc-800 text-white border-zinc-700"
+                          }`}
+                        >
+                          <MoreVertical className="size-3.5" />
+                          <span>{busy ? "Saving..." : "Actions"}</span>
+                          <ChevronDown
+                            className={`size-3.5 transition-transform ${
+                              menuOpenForRow ? "rotate-180" : ""
+                            }`}
+                          />
+                        </button>
                       </td>
                     </tr>
                   );
@@ -836,6 +994,418 @@ export default function AdminOrdersManager({
           </table>
         </div>
       </div>
+
+      {/* Fixed-Position Actions Menu (Prevents clipping inside overflow-x-auto table) */}
+      {actionsMenu && (
+        <div
+          ref={actionsMenuRef}
+          style={{
+            top: actionsMenu.top,
+            bottom: actionsMenu.bottom,
+            right: actionsMenu.right,
+          }}
+          className="fixed z-50 w-56 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/90 text-xs"
+        >
+          <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-gray-500 border-b border-zinc-800/80 mb-1">
+            Order #{actionsMenu.order.id} Actions
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openActionModal("details", actionsMenu.order)}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left"
+          >
+            <Eye className="size-3.5 text-[#00df82]" />
+            <span>Details</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openActionModal("edit_link", actionsMenu.order)}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left"
+          >
+            <Link2 className="size-3.5 text-blue-400" />
+            <span>Edit Link</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openActionModal("set_start_count", actionsMenu.order)}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left"
+          >
+            <Play className="size-3.5 text-amber-400" />
+            <span>Set Start Count</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openActionModal("set_partial", actionsMenu.order)}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left"
+          >
+            <PieChart className="size-3.5 text-orange-400" />
+            <span>Set Partial</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => openActionModal("set_remains", actionsMenu.order)}
+            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left"
+          >
+            <Gauge className="size-3.5 text-purple-400" />
+            <span>Set Remains</span>
+          </button>
+
+          <div className="my-1 border-t border-zinc-800/80" />
+
+          {/* Change Status Submenu */}
+          <button
+            type="button"
+            onClick={() => setStatusSubmenuOpen((prev) => !prev)}
+            className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left font-semibold"
+          >
+            <span className="flex items-center gap-2.5">
+              <SlidersHorizontal className="size-3.5 text-cyan-400" />
+              <span>Change Status</span>
+            </span>
+            <ChevronRight
+              className={`size-3.5 text-gray-400 transition-transform ${
+                statusSubmenuOpen ? "rotate-90 text-[#00df82]" : ""
+              }`}
+            />
+          </button>
+
+          {statusSubmenuOpen && (
+            <div className="ml-4 pl-2 border-l border-zinc-800 my-1 space-y-0.5">
+              {changeStatusChoices.map((choice) => {
+                const isCurrent = actionsMenu.order.status === choice.key;
+                return (
+                  <button
+                    key={choice.key}
+                    type="button"
+                    onClick={async () => {
+                      const targetId = actionsMenu.order.id;
+                      setActionsMenu(null);
+                      setStatusSubmenuOpen(false);
+                      await handleUpdateOrder(targetId, { status: choice.key });
+                    }}
+                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer text-left ${
+                      isCurrent
+                        ? "bg-emerald-950/60 text-[#00df82] font-bold"
+                        : "text-gray-300 hover:bg-zinc-900 hover:text-white"
+                    }`}
+                  >
+                    <span>{choice.label}</span>
+                    {isCurrent && <CheckCircle2 className="size-3" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {actionsMenu.order.status !== "cancelled" &&
+            actionsMenu.order.status !== "refunded" && (
+              <>
+                <div className="my-1 border-t border-zinc-800/80" />
+                <button
+                  type="button"
+                  onClick={() => openActionModal("cancel_refund", actionsMenu.order)}
+                  className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-red-400 hover:bg-red-950/50 hover:text-red-300 font-semibold transition-colors cursor-pointer text-left"
+                >
+                  <XCircle className="size-3.5 shrink-0" />
+                  <span>Cancel and Refund</span>
+                </button>
+              </>
+            )}
+        </div>
+      )}
+
+      {/* Action Modals (Details, Edit Link, Set Start Count, Set Partial, Set Remains, Cancel & Refund) */}
+      <Dialog
+        open={Boolean(activeDialog)}
+        onOpenChange={(open) => {
+          if (!open && updatingId === null) {
+            setActiveDialog(null);
+            setDialogError(null);
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg bg-zinc-950 border-zinc-800 p-6 rounded-2xl text-white">
+          {activeDialog && (
+            <>
+              <DialogHeader className="text-left sm:text-left">
+                <DialogTitle className="flex items-center gap-2 text-lg font-extrabold text-white">
+                  {activeDialog.mode === "details" && (
+                    <>
+                      <Eye className="size-5 text-[#00df82]" />
+                      <span>Order #{activeDialog.order.id} Details</span>
+                    </>
+                  )}
+                  {activeDialog.mode === "edit_link" && (
+                    <>
+                      <Link2 className="size-5 text-blue-400" />
+                      <span>Edit Link — Order #{activeDialog.order.id}</span>
+                    </>
+                  )}
+                  {activeDialog.mode === "set_start_count" && (
+                    <>
+                      <Play className="size-5 text-amber-400" />
+                      <span>Set Start Count — Order #{activeDialog.order.id}</span>
+                    </>
+                  )}
+                  {activeDialog.mode === "set_partial" && (
+                    <>
+                      <PieChart className="size-5 text-orange-400" />
+                      <span>Set Partial — Order #{activeDialog.order.id}</span>
+                    </>
+                  )}
+                  {activeDialog.mode === "set_remains" && (
+                    <>
+                      <Gauge className="size-5 text-purple-400" />
+                      <span>Set Remains — Order #{activeDialog.order.id}</span>
+                    </>
+                  )}
+                  {activeDialog.mode === "cancel_refund" && (
+                    <>
+                      <XCircle className="size-5 text-red-400" />
+                      <span>Cancel & Refund — Order #{activeDialog.order.id}</span>
+                    </>
+                  )}
+                </DialogTitle>
+                <DialogDescription className="text-xs text-gray-400">
+                  {activeDialog.mode === "details" &&
+                    "Complete customer, service, provider, and execution metadata."}
+                  {activeDialog.mode === "edit_link" &&
+                    "Update the target link for this order."}
+                  {activeDialog.mode === "set_start_count" &&
+                    "Set the initial counter recorded before execution."}
+                  {activeDialog.mode === "set_partial" &&
+                    "Mark this order as Partial and refund the undelivered remains proportionally."}
+                  {activeDialog.mode === "set_remains" &&
+                    "Set the remaining quantity left to deliver."}
+                  {activeDialog.mode === "cancel_refund" &&
+                    "Confirm cancellation and full balance refund back to the customer."}
+                </DialogDescription>
+              </DialogHeader>
+
+              {activeDialog.mode === "details" ? (
+                <div className="space-y-3 text-xs pt-2">
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">Order ID</span>
+                      <span className="font-mono font-bold text-[#00df82]">
+                        #{activeDialog.order.id}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">External ID</span>
+                      <span className="font-mono font-bold text-white">
+                        {activeDialog.order.providerOrderId || "—"}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">User</span>
+                      <span className="font-bold text-white block">
+                        {activeDialog.order.user?.username}
+                      </span>
+                      <span className="text-[11px] text-gray-400">
+                        {activeDialog.order.user?.email}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">IP Address</span>
+                      <span className="font-mono text-white">
+                        {activeDialog.order.ipAddress || "Not recorded"}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">Provider</span>
+                      <span className="font-semibold text-white">
+                        {activeDialog.order.service?.provider?.name || "Local / Manual"}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">Mode & Charge</span>
+                      <span className="font-bold text-white">
+                        {activeDialog.order.providerOrderId || activeDialog.order.service?.providerId
+                          ? "Auto"
+                          : "Manual"}{" "}
+                        •{" "}
+                        <span className="font-mono text-[#00df82]">
+                          ${activeDialog.order.charge.toFixed(4)}
+                        </span>
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">
+                        Qty / Start / Remains
+                      </span>
+                      <span className="font-mono font-bold text-white">
+                        {activeDialog.order.quantity.toLocaleString()} /{" "}
+                        {(activeDialog.order.startCount ?? 0).toLocaleString()} /{" "}
+                        {(activeDialog.order.remains ?? 0).toLocaleString()}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                      <span className="text-gray-500 block mb-0.5">Created</span>
+                      <span className="font-mono text-gray-200">
+                        {new Date(activeDialog.order.createdAt).toLocaleString("en-US")}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                    <span className="text-gray-500 block mb-0.5">
+                      Service (#{activeDialog.order.serviceId})
+                    </span>
+                    <span className="font-semibold text-white">
+                      {activeDialog.order.serviceName}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
+                    <span className="text-gray-500 block mb-0.5">Target Link</span>
+                    <a
+                      href={activeDialog.order.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono text-[#00df82] hover:underline break-all"
+                    >
+                      {activeDialog.order.link}
+                    </a>
+                  </div>
+
+                  <div className="flex justify-end pt-2">
+                    <Button
+                      type="button"
+                      onClick={() => setActiveDialog(null)}
+                      className="bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl cursor-pointer"
+                    >
+                      Close
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleActionDialogSubmit} className="space-y-4 pt-2">
+                  {activeDialog.mode === "cancel_refund" ? (
+                    <div className="p-4 rounded-xl bg-red-950/40 border border-red-800/60 text-xs text-red-200 space-y-1.5">
+                      <p>
+                        You are about to cancel order{" "}
+                        <strong className="font-mono text-white">
+                          #{activeDialog.order.id}
+                        </strong>{" "}
+                        for user{" "}
+                        <strong className="text-white">
+                          {activeDialog.order.user?.username}
+                        </strong>
+                        .
+                      </p>
+                      <p>
+                        Amount to be refunded:{" "}
+                        <strong className="font-mono text-[#00df82]">
+                          ${activeDialog.order.charge.toFixed(4)}
+                        </strong>
+                      </p>
+                    </div>
+                  ) : activeDialog.mode === "edit_link" ? (
+                    <div className="space-y-1.5">
+                      <label className="block text-xs font-semibold text-gray-300">
+                        Order Link
+                      </label>
+                      <input
+                        type="url"
+                        value={dialogInput}
+                        onChange={(e) => {
+                          setDialogInput(e.target.value.replace(/\s+/g, ""));
+                          if (dialogError) setDialogError(null);
+                        }}
+                        placeholder="https://..."
+                        maxLength={500}
+                        required
+                        className="w-full h-10 px-3 rounded-xl border border-zinc-700 bg-zinc-900 text-sm font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
+                      />
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-gray-300">
+                        {activeDialog.mode === "set_start_count"
+                          ? "Start Count"
+                          : activeDialog.mode === "set_partial"
+                          ? `Remains Count (Max: ${activeDialog.order.quantity.toLocaleString()})`
+                          : "Remains Count"}
+                      </label>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={dialogInput}
+                        onChange={(e) => {
+                          setDialogInput(e.target.value.replace(/\D/g, "").slice(0, 9));
+                          if (dialogError) setDialogError(null);
+                        }}
+                        placeholder="0"
+                        required
+                        className="w-full h-10 px-3 rounded-xl border border-zinc-700 bg-zinc-900 text-sm font-mono text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
+                      />
+                      {activeDialog.mode === "set_partial" &&
+                        /^(?:0|[1-9]\d{0,8})$/.test(dialogInput.trim()) &&
+                        activeDialog.order.quantity > 0 && (
+                          <p className="text-xs text-gray-400">
+                            Estimated partial refund:{" "}
+                            <strong className="font-mono text-[#00df82]">
+                              $
+                              {Math.min(
+                                activeDialog.order.charge,
+                                (activeDialog.order.charge *
+                                  Math.min(
+                                    Number(dialogInput),
+                                    activeDialog.order.quantity
+                                  )) /
+                                  activeDialog.order.quantity
+                              ).toFixed(4)}
+                            </strong>
+                          </p>
+                        )}
+                    </div>
+                  )}
+
+                  {dialogError && (
+                    <div className="p-2.5 rounded-xl bg-red-950/50 border border-red-800 text-red-300 text-xs flex items-center gap-2">
+                      <AlertCircle className="size-4 shrink-0" />
+                      <span>{dialogError}</span>
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={updatingId !== null}
+                      onClick={() => setActiveDialog(null)}
+                      className="border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-gray-300 rounded-xl cursor-pointer"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={updatingId !== null}
+                      className={`rounded-xl font-extrabold cursor-pointer ${
+                        activeDialog.mode === "cancel_refund"
+                          ? "bg-red-600 hover:bg-red-500 text-white"
+                          : "bg-[#00df82] hover:bg-[#10e57a] text-black"
+                      }`}
+                    >
+                      {updatingId !== null
+                        ? "Saving..."
+                        : activeDialog.mode === "cancel_refund"
+                        ? "Confirm Cancel & Refund"
+                        : "Save Changes"}
+                    </Button>
+                  </div>
+                </form>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
