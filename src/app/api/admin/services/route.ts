@@ -77,6 +77,7 @@ export async function GET(req: NextRequest) {
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
     const searchBy = (searchParams.get("searchBy")?.trim() || "all") as ServiceSearchBy;
     const categoryId = searchParams.get("categoryId")?.trim() || "all";
+    const typeFilter = searchParams.get("type")?.trim() || "all";
     const providerId = searchParams.get("providerId")?.trim() || "all";
     const rateFilter = searchParams.get("rateFilter")?.trim() || "all";
     const status = searchParams.get("status")?.trim() || "all";
@@ -89,6 +90,10 @@ export async function GET(req: NextRequest) {
 
     if (/^[1-9]\d{0,8}$/.test(categoryId)) {
       andConditions.push({ categoryId: Number(categoryId) });
+    }
+
+    if (typeFilter !== "all" && /^[a-zA-Z0-9_-]{1,40}$/.test(typeFilter)) {
+      andConditions.push({ type: { equals: typeFilter, mode: "insensitive" } });
     }
 
     if (providerId === "local") {
@@ -125,7 +130,7 @@ export async function GET(req: NextRequest) {
     const where: Prisma.ServiceWhereInput =
       andConditions.length > 0 ? { AND: andConditions } : {};
 
-    const [services, categories, providers] = await Promise.all([
+    const [services, categories, providers, rawTypes] = await Promise.all([
       prisma.service.findMany({
         where,
         orderBy,
@@ -139,12 +144,24 @@ export async function GET(req: NextRequest) {
         orderBy: { id: "asc" },
         select: { id: true, name: true, url: true },
       }),
+      prisma.service.findMany({
+        select: { type: true },
+        distinct: ["type"],
+      }),
     ]);
+
+    const types = Array.from(
+      new Set([
+        "default",
+        "subscriptions",
+        ...rawTypes.map((item) => item.type).filter(Boolean),
+      ])
+    );
 
     return NextResponse.json({
       success: true,
       data: services,
-      meta: { categories, providers },
+      meta: { categories, providers, types },
     });
   } catch (error) {
     console.error("GET /api/admin/services error:", error);

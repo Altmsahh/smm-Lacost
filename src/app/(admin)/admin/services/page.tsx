@@ -82,10 +82,12 @@ export default function AdminServicesPage() {
   const [services, setServices] = useState<AdminService[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [providers, setProviders] = useState<ProviderOption[]>([]);
+  const [typeOptions, setTypeOptions] = useState<string[]>(["default", "subscriptions"]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [searchBy, setSearchBy] = useState<ServiceSearchBy>("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
   const [providerFilter, setProviderFilter] = useState("all");
   const [rateFilter, setRateFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -125,6 +127,7 @@ export default function AdminServicesPage() {
     q = search,
     field: ServiceSearchBy = searchBy,
     cat = categoryFilter,
+    typ = typeFilter,
     prov = providerFilter,
     rate = rateFilter,
     st = statusFilter
@@ -137,6 +140,7 @@ export default function AdminServicesPage() {
         params.set("searchBy", field);
       }
       if (cat !== "all") params.set("categoryId", cat);
+      if (typ !== "all") params.set("type", typ);
       if (prov !== "all") params.set("providerId", prov);
       if (rate !== "all") params.set("rateFilter", rate);
       if (st !== "all") params.set("status", st);
@@ -157,6 +161,9 @@ export default function AdminServicesPage() {
           if (Array.isArray(json.meta.providers)) {
             setProviders(json.meta.providers);
           }
+          if (Array.isArray(json.meta.types) && json.meta.types.length > 0) {
+            setTypeOptions(json.meta.types);
+          }
         }
       }
     } catch {
@@ -167,9 +174,9 @@ export default function AdminServicesPage() {
   };
 
   useEffect(() => {
-    loadServices(search, searchBy, categoryFilter, providerFilter, rateFilter, statusFilter);
+    loadServices(search, searchBy, categoryFilter, typeFilter, providerFilter, rateFilter, statusFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categoryFilter, providerFilter, rateFilter, statusFilter]);
+  }, [categoryFilter, typeFilter, providerFilter, rateFilter, statusFilter]);
 
   const allVisibleSelected =
     services.length > 0 && services.every((s) => selectedIds.includes(s.id));
@@ -216,6 +223,7 @@ export default function AdminServicesPage() {
 
   const hasBodyFilters =
     categoryFilter !== "all" ||
+    typeFilter !== "all" ||
     providerFilter !== "all" ||
     rateFilter !== "all" ||
     statusFilter !== "all";
@@ -610,6 +618,7 @@ export default function AdminServicesPage() {
                 type="button"
                 onClick={() => {
                   setCategoryFilter("all");
+                  setTypeFilter("all");
                   setProviderFilter("all");
                   setRateFilter("all");
                   setStatusFilter("all");
@@ -666,9 +675,27 @@ export default function AdminServicesPage() {
                   </select>
                 </th>
 
-                {/* 4. Type */}
-                <th className="p-3.5 whitespace-nowrap font-bold uppercase tracking-wider text-gray-400">
-                  Type
+                {/* 4. Menu Type */}
+                <th className="p-3 whitespace-nowrap">
+                  <select
+                    aria-label="Filter by service type"
+                    value={typeFilter}
+                    onChange={(e) => setTypeFilter(e.target.value)}
+                    className={`h-8 px-2.5 rounded-lg border text-xs font-bold capitalize focus:outline-none cursor-pointer transition-colors ${
+                      typeFilter !== "all"
+                        ? "bg-emerald-950/60 border-[#00df82]/50 text-[#00df82]"
+                        : "bg-zinc-950 border-zinc-800 text-white hover:border-zinc-700"
+                    }`}
+                  >
+                    <option value="all" className="bg-zinc-950 text-white">
+                      Type (All)
+                    </option>
+                    {typeOptions.map((t) => (
+                      <option key={t} value={t} className="bg-zinc-950 text-white capitalize">
+                        {t}
+                      </option>
+                    ))}
+                  </select>
                 </th>
 
                 {/* 5. Menu Provider */}
