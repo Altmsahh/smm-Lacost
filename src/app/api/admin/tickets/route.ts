@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import {
+  adminTicketBulkSchema,
   adminTicketCreateSchema,
   adminTicketReplySchema,
   sanitizeSearchInput,
@@ -66,8 +67,18 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
     const searchBy = (searchParams.get("searchBy")?.trim() || "all") as TicketSearchBy;
+    const statusFilter = searchParams.get("status")?.trim() || "all";
 
-    const where = buildTicketSearchWhere(query, searchBy);
+    const searchWhere = buildTicketSearchWhere(query, searchBy);
+    const where: Prisma.TicketWhereInput =
+      statusFilter !== "all" && ["open", "answered", "closed"].includes(statusFilter)
+        ? {
+            AND: [
+              ...(Object.keys(searchWhere).length > 0 ? [searchWhere] : []),
+              { status: statusFilter as "open" | "answered" | "closed" },
+            ],
+          }
+        : searchWhere;
 
     const [tickets, users] = await Promise.all([
       prisma.ticket.findMany({
@@ -100,6 +111,27 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+
+    if (body?.action === "bulk_status") {
+      const bulkParsed = adminTicketBulkSchema.safeParse(body);
+      if (!bulkParsed.success) {
+        return NextResponse.json(
+          { error: bulkParsed.error.issues[0]?.message || "Invalid bulk update payload" },
+          { status: 400 }
+        );
+      }
+
+      const result = await prisma.ticket.updateMany({
+        where: { id: { in: bulkParsed.data.ticketIds } },
+        data: { status: bulkParsed.data.status },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `${result.count} ticket(s) marked as ${bulkParsed.data.status}`,
+        count: result.count,
+      });
+    }
 
     if (body?.action === "create") {
       const parsed = adminTicketCreateSchema.safeParse(body);

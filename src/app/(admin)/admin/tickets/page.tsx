@@ -41,6 +41,7 @@ interface AdminTicket {
   subject: string;
   status: TicketStatus;
   createdAt: string;
+  updatedAt: string;
   user: { id?: string; username: string; email: string };
   messages: TicketMsg[];
 }
@@ -86,9 +87,15 @@ export default function AdminTicketsPage() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  // Navbar search states
+  // Navbar search & body status filter states
   const [search, setSearch] = useState("");
   const [searchBy, setSearchBy] = useState<TicketSearchBy>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | TicketStatus>("all");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  // Conversation Drawer/Dialog state
+  const [activeTicketId, setActiveTicketId] = useState<number | null>(null);
 
   // Add Ticket dropdown menu + modal states
   const [addMenuOpen, setAddMenuOpen] = useState(false);
@@ -101,7 +108,11 @@ export default function AdminTicketsPage() {
   const [newBody, setNewBody] = useState("");
   const [newStatus, setNewStatus] = useState<TicketStatus>("open");
 
-  const loadTickets = async (q = search, field: TicketSearchBy = searchBy) => {
+  const loadTickets = async (
+    q = search,
+    field: TicketSearchBy = searchBy,
+    st: "all" | TicketStatus = statusFilter
+  ) => {
     setLoading(true);
     try {
       const params = new URLSearchParams();
@@ -109,12 +120,18 @@ export default function AdminTicketsPage() {
         params.set("q", q.trim());
         params.set("searchBy", field);
       }
+      if (st !== "all") {
+        params.set("status", st);
+      }
       const res = await fetch(`/api/admin/tickets?${params.toString()}`, {
         credentials: "same-origin",
       });
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setTickets(json.data);
+        setSelectedIds((prev) =>
+          prev.filter((id) => json.data.some((t: AdminTicket) => t.id === id))
+        );
         if (json.meta && Array.isArray(json.meta.users)) {
           setUsers(json.meta.users);
         }
@@ -127,9 +144,59 @@ export default function AdminTicketsPage() {
   };
 
   useEffect(() => {
-    loadTickets();
+    loadTickets(search, searchBy, statusFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [statusFilter]);
+
+  const allVisibleSelected =
+    tickets.length > 0 && tickets.every((t) => selectedIds.includes(t.id));
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(tickets.map((t) => t.id));
+    }
+  };
+
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleBulkStatus = async (status: TicketStatus) => {
+    if (selectedIds.length === 0) return;
+    setBulkBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/tickets", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "bulk_status",
+          ticketIds: selectedIds,
+          status,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFeedback({ type: "err", text: json.error || "Bulk update failed" });
+      } else {
+        setFeedback({ type: "ok", text: json.message || "Tickets updated" });
+        setSelectedIds([]);
+        await loadTickets();
+      }
+    } catch {
+      setFeedback({ type: "err", text: "Server connection error" });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const activeTicket =
+    activeTicketId !== null ? tickets.find((t) => t.id === activeTicketId) || null : null;
 
   useEffect(() => {
     if (!addMenuOpen) return;
@@ -379,91 +446,348 @@ export default function AdminTicketsPage() {
         </form>
       </nav>
 
-      {loading ? (
-        <div className="p-12 rounded-2xl border border-zinc-800 bg-zinc-950/80 text-center text-gray-400">
-          <Clock className="size-6 animate-spin inline-block mr-2 text-[#00df82]" />
-          Loading tickets...
-        </div>
-      ) : tickets.length === 0 ? (
-        <div className="p-12 rounded-2xl border border-zinc-800 bg-zinc-950/80 text-center text-gray-400 space-y-2">
-          <CheckCircle2 className="size-10 mx-auto text-[#00df82]/60" />
-          <p className="font-bold text-white">No matching tickets found</p>
-          <p className="text-xs text-gray-500">
-            Customer tickets or admin-created inquiries will appear here.
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-5">
-          {tickets.map((t) => (
-            <div
-              key={t.id}
-              className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-5 space-y-4 shadow-lg"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
-                <div>
-                  <div className="font-bold text-white text-base">
-                    #{t.id} — {t.subject}
-                  </div>
-                  <div className="text-xs text-gray-400 mt-0.5">
-                    Customer: <strong className="text-[#00df82]">{t.user.username}</strong> ({t.user.email})
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-bold border uppercase ${
-                      t.status === "open"
-                        ? "bg-amber-950/50 border-amber-700/50 text-amber-300"
-                        : t.status === "answered"
-                        ? "bg-emerald-950/60 border-[#00df82]/40 text-[#00df82]"
-                        : "bg-zinc-800 border-zinc-700 text-gray-400"
+      {/* Tickets Body with 6-Column Header Navbar (Checkbox, User, Subject, Menu[Status], Created, Last Update) */}
+      <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
+        {(selectedIds.length > 0 || statusFilter !== "all") && (
+          <div className="px-3.5 py-2.5 bg-zinc-900/70 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedIds.length > 0 && (
+                <>
+                  <span className="font-bold text-[#00df82]">
+                    {selectedIds.length} selected
+                  </span>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkStatus("open")}
+                    className="px-2.5 py-1 rounded-lg bg-amber-950/60 hover:bg-amber-900/70 border border-amber-700/50 text-amber-300 font-bold cursor-pointer"
+                  >
+                    Mark Open
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkStatus("answered")}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-950/60 hover:bg-emerald-900 border border-[#00df82]/40 text-[#00df82] font-bold cursor-pointer"
+                  >
+                    Mark Answered
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkBusy}
+                    onClick={() => handleBulkStatus("closed")}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-gray-200 font-bold cursor-pointer"
+                  >
+                    Close Selected
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedIds([])}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-gray-400 font-semibold cursor-pointer"
+                  >
+                    Clear Selection
+                  </button>
+                </>
+              )}
+            </div>
+
+            {statusFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-800/60 bg-red-950/40 hover:bg-red-900/50 text-red-300 font-bold cursor-pointer ml-auto"
+              >
+                <X className="size-3" />
+                <span>Reset Status Filter</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-zinc-900/95 border-b border-zinc-800 text-xs text-gray-300">
+              <tr>
+                {/* 1. Checkbox */}
+                <th className="p-3.5 w-10">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all tickets"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAll}
+                    className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                  />
+                </th>
+
+                {/* 2. User */}
+                <th className="p-3.5 whitespace-nowrap font-bold uppercase tracking-wider text-gray-400">
+                  User
+                </th>
+
+                {/* 3. Subject */}
+                <th className="p-3.5 whitespace-nowrap font-bold uppercase tracking-wider text-gray-400">
+                  Subject
+                </th>
+
+                {/* 4. Menu [Status] */}
+                <th className="p-3 whitespace-nowrap">
+                  <select
+                    aria-label="Filter tickets by status"
+                    value={statusFilter}
+                    onChange={(e) => setStatusFilter(e.target.value as "all" | TicketStatus)}
+                    className={`h-8 px-2.5 rounded-lg border text-xs font-bold focus:outline-none cursor-pointer transition-colors ${
+                      statusFilter !== "all"
+                        ? "bg-emerald-950/60 border-[#00df82]/50 text-[#00df82]"
+                        : "bg-zinc-950 border-zinc-800 text-white hover:border-zinc-700"
                     }`}
                   >
-                    {t.status}
-                  </span>
-                  {t.status !== "closed" && (
-                    <button
-                      disabled={busyId === t.id}
-                      onClick={() => handleAction(t.id, { status: "closed" })}
-                      className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-gray-300 flex items-center gap-1 cursor-pointer"
-                    >
-                      <Lock className="size-3" />
-                      <span>Close</span>
-                    </button>
-                  )}
-                </div>
-              </div>
+                    <option value="all" className="bg-zinc-950 text-white">
+                      Status (All)
+                    </option>
+                    <option value="open" className="bg-zinc-950 text-white">
+                      Open
+                    </option>
+                    <option value="answered" className="bg-zinc-950 text-white">
+                      Answered
+                    </option>
+                    <option value="closed" className="bg-zinc-950 text-white">
+                      Closed
+                    </option>
+                  </select>
+                </th>
 
-              <div className="space-y-2 max-h-60 overflow-y-auto">
-                {t.messages.map((m) => (
+                {/* 5. Created */}
+                <th className="p-3.5 whitespace-nowrap font-bold uppercase tracking-wider text-gray-400">
+                  Created
+                </th>
+
+                {/* 6. Last Update */}
+                <th className="p-3.5 whitespace-nowrap font-bold uppercase tracking-wider text-gray-400">
+                  Last Update
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-zinc-800/70">
+              {loading ? (
+                <tr>
+                  <td colSpan={6} className="p-10 text-center text-gray-400">
+                    <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
+                    Loading tickets...
+                  </td>
+                </tr>
+              ) : tickets.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-12 text-center text-gray-400 space-y-2">
+                    <CheckCircle2 className="size-8 mx-auto text-[#00df82]/60" />
+                    <p className="font-bold text-white">No matching tickets found</p>
+                    <p className="text-xs text-gray-500">
+                      Customer tickets or admin-created inquiries will appear here.
+                    </p>
+                  </td>
+                </tr>
+              ) : (
+                tickets.map((t) => {
+                  const checked = selectedIds.includes(t.id);
+                  const lastMessage = t.messages[t.messages.length - 1];
+
+                  return (
+                    <tr
+                      key={t.id}
+                      className={`transition-colors ${
+                        checked ? "bg-emerald-950/20" : "hover:bg-zinc-900/40"
+                      }`}
+                    >
+                      {/* 1. Checkbox */}
+                      <td className="p-3.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ticket #${t.id}`}
+                          checked={checked}
+                          onChange={() => toggleSelectOne(t.id)}
+                          className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                        />
+                      </td>
+
+                      {/* 2. User */}
+                      <td className="p-3.5 whitespace-nowrap">
+                        <div className="font-bold text-white">{t.user.username}</div>
+                        <div className="text-[11px] text-gray-500">{t.user.email}</div>
+                      </td>
+
+                      {/* 3. Subject (Clickable to open ticket conversation & reply) */}
+                      <td className="p-3.5 max-w-md">
+                        <button
+                          type="button"
+                          onClick={() => setActiveTicketId(t.id)}
+                          className="text-left group cursor-pointer w-full"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-[#00df82]">
+                              #{t.id}
+                            </span>
+                            <span className="font-bold text-white group-hover:text-[#00df82] transition-colors truncate">
+                              {t.subject}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-gray-400 shrink-0">
+                              {t.messages.length} msg
+                            </span>
+                          </div>
+                          {lastMessage && (
+                            <p className="text-xs text-gray-400 truncate mt-0.5">
+                              {lastMessage.isStaff ? "Staff: " : `${t.user.username}: `}
+                              {lastMessage.body}
+                            </p>
+                          )}
+                        </button>
+                      </td>
+
+                      {/* 4. Status */}
+                      <td className="p-3.5 whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border uppercase ${
+                            t.status === "open"
+                              ? "bg-amber-950/50 border-amber-700/50 text-amber-300"
+                              : t.status === "answered"
+                              ? "bg-emerald-950/60 border-[#00df82]/40 text-[#00df82]"
+                              : "bg-zinc-800 border-zinc-700 text-gray-400"
+                          }`}
+                        >
+                          {t.status}
+                        </span>
+                      </td>
+
+                      {/* 5. Created */}
+                      <td className="p-3.5 whitespace-nowrap font-mono text-[11px] text-gray-400">
+                        <div>{new Date(t.createdAt).toLocaleDateString("en-US")}</div>
+                        <div className="text-[10px] text-gray-500">
+                          {new Date(t.createdAt).toLocaleTimeString("en-US", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                      </td>
+
+                      {/* 6. Last Update */}
+                      <td className="p-3.5 whitespace-nowrap font-mono text-[11px] text-gray-300">
+                        <div>
+                          {new Date(t.updatedAt || t.createdAt).toLocaleDateString("en-US")}
+                        </div>
+                        <div className="text-[10px] text-gray-500">
+                          {new Date(t.updatedAt || t.createdAt).toLocaleTimeString("en-US", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Ticket Conversation & Reply Modal */}
+      <Dialog
+        open={Boolean(activeTicket)}
+        onOpenChange={(open) => {
+          if (!open) setActiveTicketId(null);
+        }}
+      >
+        <DialogContent className="max-w-2xl bg-zinc-950 border-zinc-800 p-6 rounded-2xl text-white">
+          {activeTicket && (
+            <>
+              <DialogHeader className="text-left sm:text-left border-b border-zinc-800 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+                  <DialogTitle className="flex items-center gap-2 text-lg font-extrabold text-white">
+                    <span className="font-mono text-[#00df82]">#{activeTicket.id}</span>
+                    <span>{activeTicket.subject}</span>
+                  </DialogTitle>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border uppercase ${
+                        activeTicket.status === "open"
+                          ? "bg-amber-950/50 border-amber-700/50 text-amber-300"
+                          : activeTicket.status === "answered"
+                          ? "bg-emerald-950/60 border-[#00df82]/40 text-[#00df82]"
+                          : "bg-zinc-800 border-zinc-700 text-gray-400"
+                      }`}
+                    >
+                      {activeTicket.status}
+                    </span>
+                    {activeTicket.status !== "closed" ? (
+                      <button
+                        type="button"
+                        disabled={busyId === activeTicket.id}
+                        onClick={() => handleAction(activeTicket.id, { status: "closed" })}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-gray-300 flex items-center gap-1 cursor-pointer"
+                      >
+                        <Lock className="size-3" />
+                        <span>Close</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={busyId === activeTicket.id}
+                        onClick={() => handleAction(activeTicket.id, { status: "open" })}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-[#00df82] cursor-pointer"
+                      >
+                        Reopen
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <DialogDescription className="text-xs text-gray-400 pt-1">
+                  Customer:{" "}
+                  <strong className="text-[#00df82]">{activeTicket.user.username}</strong> (
+                  {activeTicket.user.email})
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-2.5 max-h-80 overflow-y-auto py-2">
+                {activeTicket.messages.map((m) => (
                   <div
                     key={m.id}
-                    className={`p-3 rounded-xl text-xs leading-relaxed border ${
+                    className={`p-3.5 rounded-xl text-xs leading-relaxed border ${
                       m.isStaff
-                        ? "bg-emerald-950/30 border-[#00df82]/30 text-emerald-100 ml-6"
-                        : "bg-zinc-900 border-zinc-800 text-gray-200 mr-6"
+                        ? "bg-emerald-950/30 border-[#00df82]/30 text-emerald-100 ml-8"
+                        : "bg-zinc-900 border-zinc-800 text-gray-200 mr-8"
                     }`}
                   >
-                    <div className="font-bold mb-1 text-[11px] text-[#00df82]">
-                      {m.isStaff ? "Admin Staff" : t.user.username}
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="font-bold text-[11px] text-[#00df82]">
+                        {m.isStaff ? "Admin Staff" : activeTicket.user.username}
+                      </span>
+                      <span className="font-mono text-[10px] text-gray-500">
+                        {new Date(m.createdAt).toLocaleString("en-US")}
+                      </span>
                     </div>
-                    <p>{m.body}</p>
+                    <p className="whitespace-pre-wrap">{m.body}</p>
                   </div>
                 ))}
               </div>
 
-              {t.status !== "closed" && (
-                <div className="flex gap-2">
+              {activeTicket.status !== "closed" && (
+                <div className="flex gap-2 pt-2 border-t border-zinc-800">
                   <input
                     type="text"
-                    value={replies[t.id] || ""}
-                    onChange={(e) => setReplies((p) => ({ ...p, [t.id]: e.target.value }))}
+                    value={replies[activeTicket.id] || ""}
+                    onChange={(e) =>
+                      setReplies((p) => ({ ...p, [activeTicket.id]: e.target.value }))
+                    }
                     placeholder="Write admin reply to customer..."
                     className="flex-1 h-10 px-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-sm text-white focus:outline-none focus:border-[#00df82]"
                   />
                   <Button
-                    disabled={busyId === t.id || !(replies[t.id] || "").trim()}
+                    disabled={
+                      busyId === activeTicket.id || !(replies[activeTicket.id] || "").trim()
+                    }
                     onClick={() =>
-                      handleAction(t.id, { body: (replies[t.id] || "").trim(), status: "answered" })
+                      handleAction(activeTicket.id, {
+                        body: (replies[activeTicket.id] || "").trim(),
+                        status: "answered",
+                      })
                     }
                     className="h-10 px-4 bg-[#00df82] hover:bg-[#10e57a] text-black font-bold rounded-xl gap-1.5 cursor-pointer"
                   >
@@ -472,10 +796,10 @@ export default function AdminTicketsPage() {
                   </Button>
                 </div>
               )}
-            </div>
-          ))}
-        </div>
-      )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Create Ticket Modal */}
       <Dialog

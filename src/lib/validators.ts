@@ -286,6 +286,12 @@ export const adminTicketCreateSchema = z.object({
   isStaff: z.boolean().default(true),
 });
 
+export const adminTicketBulkSchema = z.object({
+  action: z.literal("bulk_status"),
+  ticketIds: z.array(z.number().int().positive()).min(1).max(500),
+  status: z.enum(["open", "answered", "closed"]),
+});
+
 // ── Type Exports ──
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;
