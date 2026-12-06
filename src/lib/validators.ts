@@ -226,6 +226,36 @@ export const adminServiceUpdateSchema = z.object({
   name: z.string().trim().min(2).max(200).optional(),
 });
 
+export const adminCategoryCreateSchema = z.object({
+  action: z.literal("create_category"),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Category name must be at least 2 characters")
+    .max(80, "Category name cannot exceed 80 characters")
+    .regex(REGEX.PROVIDER_NAME, "Category name contains invalid characters"),
+  sortOrder: z.number().int().min(0).max(9999).optional(),
+});
+
+export const adminServiceCreateSchema = z
+  .object({
+    action: z.literal("create_service"),
+    name: z.string().trim().min(2, "Service name must be at least 2 characters").max(200),
+    categoryId: z.number().int().positive("Please select a valid category"),
+    type: z.enum(["default", "subscriptions"]).default("default"),
+    rate: z.number().min(0.0001, "Rate must be greater than 0").max(100000),
+    minQuantity: z.number().int().min(1).max(10000000),
+    maxQuantity: z.number().int().min(1).max(100000000),
+    description: z.string().trim().max(1000).optional().nullable(),
+    providerId: z.number().int().positive().optional().nullable(),
+    providerServiceId: z.number().int().positive().optional().nullable(),
+    isActive: z.boolean().optional(),
+  })
+  .refine((data) => data.minQuantity <= data.maxQuantity, {
+    message: "Min quantity cannot exceed max quantity",
+    path: ["minQuantity"],
+  });
+
 export const adminTicketReplySchema = z.object({
   ticketId: z.number().int().positive(),
   body: z.string().trim().min(1).max(2000).optional(),

@@ -1,7 +1,69 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
-import { adminServiceUpdateSchema, sanitizeSearchInput } from "@/lib/validators";
+import {
+  adminCategoryCreateSchema,
+  adminServiceCreateSchema,
+  adminServiceUpdateSchema,
+  sanitizeSearchInput,
+} from "@/lib/validators";
+
+type ServiceSearchBy =
+  | "all"
+  | "service_name"
+  | "service_id"
+  | "external_id"
+  | "category_name";
+
+function slugifyCategory(text: string): string {
+  const base = text
+    .toLowerCase()
+    .trim()
+    .replace(/[^\p{L}\p{N}\s-]/gu, "")
+    .replace(/[\s_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return base || `cat-${Date.now()}`;
+}
+
+function buildServiceSearchWhere(
+  rawQuery: string,
+  searchBy: ServiceSearchBy
+): Prisma.ServiceWhereInput {
+  const query = rawQuery.trim();
+  if (!query) return {};
+
+  const stripped = query.replace(/^#/, "");
+  const numericId = /^[1-9]\d{0,8}$/.test(stripped) ? Number(stripped) : null;
+
+  switch (searchBy) {
+    case "service_name":
+      return { name: { contains: query, mode: "insensitive" } };
+    case "service_id":
+      return numericId ? { id: numericId } : { id: -1 };
+    case "external_id":
+      return numericId ? { providerServiceId: numericId } : { id: -1 };
+    case "category_name":
+      return { category: { name: { contains: query, mode: "insensitive" } } };
+    case "all":
+    default:
+      return {
+        OR: [
+          ...(numericId
+            ? [{ id: numericId }, { providerServiceId: numericId }]
+            : []),
+          { name: { contains: query, mode: "insensitive" } },
+          { category: { name: { contains: query, mode: "insensitive" } } },
+        ],
+      };
+  }
+}
+
+const ADMIN_SERVICE_INCLUDE = {
+  category: { select: { id: true, name: true } },
+  provider: { select: { id: true, name: true } },
+  _count: { select: { orders: true } },
+} satisfies Prisma.ServiceInclude;
 
 export async function GET(req: NextRequest) {
   try {
@@ -12,30 +74,147 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
+    const searchBy = (searchParams.get("searchBy")?.trim() || "all") as ServiceSearchBy;
 
-    const services = await prisma.service.findMany({
-      where: query
-        ? {
-            OR: [
-              ...(Number.isInteger(Number(query)) && Number(query) > 0
-                ? [{ id: Number(query) }]
-                : []),
-              { name: { contains: query, mode: "insensitive" } },
-            ],
-          }
-        : undefined,
-      orderBy: { id: "asc" },
-      include: {
-        category: { select: { id: true, name: true } },
-        provider: { select: { id: true, name: true } },
-        _count: { select: { orders: true } },
-      },
+    const where = buildServiceSearchWhere(query, searchBy);
+
+    const [services, categories, providers] = await Promise.all([
+      prisma.service.findMany({
+        where,
+        orderBy: { id: "asc" },
+        include: ADMIN_SERVICE_INCLUDE,
+      }),
+      prisma.serviceCategory.findMany({
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        select: { id: true, name: true, slug: true, sortOrder: true },
+      }),
+      prisma.provider.findMany({
+        orderBy: { id: "asc" },
+        select: { id: true, name: true, url: true },
+      }),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      data: services,
+      meta: { categories, providers },
     });
-
-    return NextResponse.json({ success: true, data: services });
   } catch (error) {
     console.error("GET /api/admin/services error:", error);
     return NextResponse.json({ error: "Failed to fetch services" }, { status: 500 });
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = await authorizeCookieRequest(req, "admin:manage");
+    if (!auth.authorized) {
+      return auth.response;
+    }
+
+    const body = await req.json();
+
+    if (body?.action === "create_category") {
+      const parsed = adminCategoryCreateSchema.safeParse(body);
+      if (!parsed.success) {
+        return NextResponse.json(
+          { error: parsed.error.issues[0]?.message || "Invalid category payload" },
+          { status: 400 }
+        );
+      }
+
+      const duplicateName = await prisma.serviceCategory.findFirst({
+        where: { name: { equals: parsed.data.name, mode: "insensitive" } },
+      });
+      if (duplicateName) {
+        return NextResponse.json(
+          { error: "A category with this name already exists" },
+          { status: 400 }
+        );
+      }
+
+      let slug = slugifyCategory(parsed.data.name);
+      const existingSlug = await prisma.serviceCategory.findUnique({ where: { slug } });
+      if (existingSlug) {
+        slug = `${slug}-${Date.now().toString().slice(-4)}`;
+      }
+
+      const createdCategory = await prisma.serviceCategory.create({
+        data: {
+          name: parsed.data.name,
+          slug,
+          sortOrder: parsed.data.sortOrder ?? 0,
+        },
+        select: { id: true, name: true, slug: true, sortOrder: true },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Category "${createdCategory.name}" created successfully`,
+        data: createdCategory,
+      });
+    }
+
+    const parsedService = adminServiceCreateSchema.safeParse({
+      ...body,
+      action: "create_service",
+    });
+    if (!parsedService.success) {
+      return NextResponse.json(
+        { error: parsedService.error.issues[0]?.message || "Invalid service payload" },
+        { status: 400 }
+      );
+    }
+
+    const {
+      name,
+      categoryId,
+      type,
+      rate,
+      minQuantity,
+      maxQuantity,
+      description,
+      providerId,
+      providerServiceId,
+      isActive,
+    } = parsedService.data;
+
+    const category = await prisma.serviceCategory.findUnique({ where: { id: categoryId } });
+    if (!category) {
+      return NextResponse.json({ error: "Selected category was not found" }, { status: 404 });
+    }
+
+    if (providerId) {
+      const provider = await prisma.provider.findUnique({ where: { id: providerId } });
+      if (!provider) {
+        return NextResponse.json({ error: "Selected provider was not found" }, { status: 404 });
+      }
+    }
+
+    const createdService = await prisma.service.create({
+      data: {
+        name,
+        categoryId,
+        type,
+        rate,
+        minQuantity,
+        maxQuantity,
+        description: description || null,
+        providerId: providerId ?? null,
+        providerServiceId: providerServiceId ?? null,
+        isActive: isActive ?? true,
+      },
+      include: ADMIN_SERVICE_INCLUDE,
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `${type === "subscriptions" ? "Subscription" : "Service"} #${createdService.id} created successfully`,
+      data: createdService,
+    });
+  } catch (error) {
+    console.error("POST /api/admin/services error:", error);
+    return NextResponse.json({ error: "Failed to create item" }, { status: 500 });
   }
 }
 
@@ -66,11 +245,7 @@ export async function PATCH(req: NextRequest) {
         ...(maxQuantity !== undefined ? { maxQuantity } : {}),
         ...(name !== undefined ? { name } : {}),
       },
-      include: {
-        category: { select: { id: true, name: true } },
-        provider: { select: { id: true, name: true } },
-        _count: { select: { orders: true } },
-      },
+      include: ADMIN_SERVICE_INCLUDE,
     });
 
     return NextResponse.json({
