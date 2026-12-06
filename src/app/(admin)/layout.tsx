@@ -30,7 +30,7 @@ export default async function AdminLayout({
 
         <AdminNavbar adminUsername={adminUser.username} />
 
-        <main className="flex-1 w-full max-w-[1600px] mx-auto p-4 sm:p-6 lg:p-8 relative z-10">
+        <main className="flex-1 w-full p-4 sm:p-6 lg:p-8 relative z-10">
           {children}
         </main>
       </div>

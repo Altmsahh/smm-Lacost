@@ -43,7 +43,7 @@ export default function AdminNavbar({ adminUsername }: { adminUsername?: string 
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-emerald-500/25 bg-zinc-950/95 backdrop-blur-md shadow-lg shadow-black/50">
-      <div className="max-w-[1600px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div className="w-full px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Brand Logo + Admin Title */}
         <div className="flex items-center gap-3 shrink-0">
           <Link href="/admin" className="flex items-center gap-2.5 group">

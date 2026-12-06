@@ -611,10 +611,10 @@ export default function AdminOrdersManager({
       {/* Secondary Attribute Filters Navbar (Provider, Service, Mode, Charge) */}
       <nav
         aria-label="Order attribute filters"
-        className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-2.5 shadow-lg flex flex-wrap items-center gap-2.5"
+        className="w-full rounded-2xl border border-zinc-800 bg-zinc-950/90 p-2.5 shadow-lg grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:flex xl:items-center gap-2.5"
       >
         {/* Provider Menu */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[175px] flex-1 sm:flex-initial">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors xl:flex-1 min-w-0">
           <Server className="size-3.5 text-[#00df82] shrink-0" />
           <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
             Provider:
@@ -636,7 +636,7 @@ export default function AdminOrdersManager({
         </div>
 
         {/* Service Menu */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[200px] flex-1 sm:flex-initial max-w-full sm:max-w-[280px]">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors xl:flex-1 min-w-0">
           <Layers className="size-3.5 text-[#00df82] shrink-0" />
           <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
             Service:
@@ -657,7 +657,7 @@ export default function AdminOrdersManager({
         </div>
 
         {/* Mode Menu */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors min-w-[160px] flex-1 sm:flex-initial">
+        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors xl:flex-1 min-w-0">
           <SlidersHorizontal className="size-3.5 text-[#00df82] shrink-0" />
           <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
             Mode:
@@ -675,7 +675,7 @@ export default function AdminOrdersManager({
         </div>
 
         {/* Charge Dropdown Menu (From - To) */}
-        <div ref={chargeMenuRef} className="relative min-w-[175px] flex-1 sm:flex-initial">
+        <div ref={chargeMenuRef} className="relative xl:flex-1 min-w-0">
           <button
             type="button"
             aria-expanded={chargeMenuOpen}
