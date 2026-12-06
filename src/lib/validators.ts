@@ -277,6 +277,15 @@ export const adminTicketReplySchema = z.object({
   status: z.enum(["open", "answered", "closed"]).optional(),
 });
 
+export const adminTicketCreateSchema = z.object({
+  action: z.literal("create"),
+  userId: z.string().trim().min(1, "Please select a customer"),
+  subject: z.string().trim().min(2, "Subject must be at least 2 characters").max(160),
+  body: z.string().trim().min(1, "Message cannot be empty").max(2000),
+  status: z.enum(["open", "answered", "closed"]).default("open"),
+  isStaff: z.boolean().default(true),
+});
+
 // ── Type Exports ──
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;
