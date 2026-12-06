@@ -92,8 +92,31 @@ export async function GET(req: NextRequest) {
       andConditions.push({ categoryId: Number(categoryId) });
     }
 
-    if (typeFilter !== "all" && /^[a-zA-Z0-9_-]{1,40}$/.test(typeFilter)) {
-      andConditions.push({ type: { equals: typeFilter, mode: "insensitive" } });
+    if (typeFilter !== "all" && /^[a-zA-Z0-9_\s-]{1,40}$/.test(typeFilter)) {
+      if (typeFilter === "custom_comments") {
+        andConditions.push({
+          OR: [
+            { type: { equals: "custom_comments", mode: "insensitive" } },
+            { type: { equals: "Custom Comments", mode: "insensitive" } },
+          ],
+        });
+      } else if (typeFilter === "custom_comments_package") {
+        andConditions.push({
+          OR: [
+            { type: { equals: "custom_comments_package", mode: "insensitive" } },
+            { type: { equals: "Custom Comments Package", mode: "insensitive" } },
+          ],
+        });
+      } else if (typeFilter === "poll") {
+        andConditions.push({
+          OR: [
+            { type: { equals: "poll", mode: "insensitive" } },
+            { type: { equals: "polls", mode: "insensitive" } },
+          ],
+        });
+      } else {
+        andConditions.push({ type: { equals: typeFilter, mode: "insensitive" } });
+      }
     }
 
     if (providerId === "local") {
@@ -153,7 +176,10 @@ export async function GET(req: NextRequest) {
     const types = Array.from(
       new Set([
         "default",
-        "subscriptions",
+        "package",
+        "custom_comments",
+        "custom_comments_package",
+        "poll",
         ...rawTypes.map((item) => item.type).filter(Boolean),
       ])
     );

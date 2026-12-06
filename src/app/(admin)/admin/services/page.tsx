@@ -66,6 +66,23 @@ interface AdminService {
   _count?: { orders: number };
 }
 
+const SERVICE_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "default", label: "Default" },
+  { value: "package", label: "Package" },
+  { value: "custom_comments", label: "Custom Comments" },
+  { value: "custom_comments_package", label: "Custom Comments Package" },
+  { value: "poll", label: "Poll" },
+];
+
+function formatServiceTypeLabel(rawType?: string): string {
+  const normalized = (rawType || "default").toLowerCase().trim();
+  const matched = SERVICE_TYPE_OPTIONS.find((opt) => opt.value === normalized);
+  if (matched) return matched.label;
+  if (normalized === "polls") return "Poll";
+  if (normalized === "subscriptions") return "Subscription";
+  return rawType || "Default";
+}
+
 const searchMenuOptions: Array<{
   value: ServiceSearchBy;
   label: string;
@@ -82,7 +99,13 @@ export default function AdminServicesPage() {
   const [services, setServices] = useState<AdminService[]>([]);
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [providers, setProviders] = useState<ProviderOption[]>([]);
-  const [typeOptions, setTypeOptions] = useState<string[]>(["default", "subscriptions"]);
+  const [typeOptions, setTypeOptions] = useState<string[]>([
+    "default",
+    "package",
+    "custom_comments",
+    "custom_comments_package",
+    "poll",
+  ]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [searchBy, setSearchBy] = useState<ServiceSearchBy>("all");
@@ -105,6 +128,7 @@ export default function AdminServicesPage() {
   // Add Service / Subscription form state
   const [svcName, setSvcName] = useState("");
   const [svcCategoryId, setSvcCategoryId] = useState("");
+  const [svcType, setSvcType] = useState("default");
   const [svcRate, setSvcRate] = useState("1.00");
   const [svcMin, setSvcMin] = useState("100");
   const [svcMax, setSvcMax] = useState("100000");
@@ -233,6 +257,7 @@ export default function AdminServicesPage() {
     if (modal === "add_service" || modal === "add_subscription") {
       setSvcName("");
       setSvcCategoryId(categories[0] ? String(categories[0].id) : "");
+      setSvcType(modal === "add_subscription" ? "subscriptions" : "default");
       setSvcRate("1.00");
       setSvcMin("100");
       setSvcMax("100000");
@@ -314,7 +339,7 @@ export default function AdminServicesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "create_service",
-          type: activeModal === "add_subscription" ? "subscriptions" : "default",
+          type: activeModal === "add_subscription" ? "subscriptions" : svcType,
           name: svcName.trim(),
           categoryId: Number(svcCategoryId),
           rate: rateNum,
@@ -681,7 +706,7 @@ export default function AdminServicesPage() {
                     aria-label="Filter by service type"
                     value={typeFilter}
                     onChange={(e) => setTypeFilter(e.target.value)}
-                    className={`h-8 px-2.5 rounded-lg border text-xs font-bold capitalize focus:outline-none cursor-pointer transition-colors ${
+                    className={`h-8 px-2.5 rounded-lg border text-xs font-bold focus:outline-none cursor-pointer transition-colors ${
                       typeFilter !== "all"
                         ? "bg-emerald-950/60 border-[#00df82]/50 text-[#00df82]"
                         : "bg-zinc-950 border-zinc-800 text-white hover:border-zinc-700"
@@ -690,11 +715,22 @@ export default function AdminServicesPage() {
                     <option value="all" className="bg-zinc-950 text-white">
                       Type (All)
                     </option>
-                    {typeOptions.map((t) => (
-                      <option key={t} value={t} className="bg-zinc-950 text-white capitalize">
-                        {t}
+                    {SERVICE_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value} className="bg-zinc-950 text-white">
+                        {opt.label}
                       </option>
                     ))}
+                    {typeOptions
+                      .filter(
+                        (t) =>
+                          !SERVICE_TYPE_OPTIONS.some((o) => o.value === t.toLowerCase()) &&
+                          t.toLowerCase() !== "polls"
+                      )
+                      .map((extra) => (
+                        <option key={extra} value={extra} className="bg-zinc-950 text-white">
+                          {formatServiceTypeLabel(extra)}
+                        </option>
+                      ))}
                   </select>
                 </th>
 
@@ -855,13 +891,13 @@ export default function AdminServicesPage() {
                       {/* 4. Type */}
                       <td className="p-3.5 whitespace-nowrap">
                         <span
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold border capitalize ${
+                          className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
                             svc.type === "subscriptions"
                               ? "bg-blue-950/60 border-blue-800/60 text-blue-300"
                               : "bg-zinc-900 border-zinc-800 text-gray-300"
                           }`}
                         >
-                          {svc.type || "default"}
+                          {formatServiceTypeLabel(svc.type)}
                         </span>
                       </td>
 
@@ -1054,6 +1090,25 @@ export default function AdminServicesPage() {
                     />
                   </div>
                 </div>
+
+                {activeModal === "add_service" && (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-300 mb-1">
+                      Service Type *
+                    </label>
+                    <select
+                      value={svcType}
+                      onChange={(e) => setSvcType(e.target.value)}
+                      className="w-full h-10 px-3 rounded-xl border border-zinc-700 bg-zinc-900 text-xs sm:text-sm text-white focus:outline-none focus:border-[#00df82]"
+                    >
+                      {SERVICE_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>

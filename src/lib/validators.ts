@@ -217,6 +217,15 @@ export const adminUserUpdateSchema = z.object({
   role: z.enum(["user", "admin"]).optional(),
 });
 
+export const SERVICE_TYPES = [
+  "default",
+  "package",
+  "custom_comments",
+  "custom_comments_package",
+  "poll",
+  "subscriptions",
+] as const;
+
 export const adminServiceUpdateSchema = z.object({
   serviceId: z.number().int().positive(),
   isActive: z.boolean().optional(),
@@ -224,6 +233,7 @@ export const adminServiceUpdateSchema = z.object({
   minQuantity: z.number().int().min(1).max(10000000).optional(),
   maxQuantity: z.number().int().min(1).max(100000000).optional(),
   name: z.string().trim().min(2).max(200).optional(),
+  type: z.enum(SERVICE_TYPES).optional(),
 });
 
 export const adminServiceBulkSchema = z.object({
@@ -247,7 +257,7 @@ export const adminServiceCreateSchema = z
     action: z.literal("create_service"),
     name: z.string().trim().min(2, "Service name must be at least 2 characters").max(200),
     categoryId: z.number().int().positive("Please select a valid category"),
-    type: z.enum(["default", "subscriptions"]).default("default"),
+    type: z.enum(SERVICE_TYPES).default("default"),
     rate: z.number().min(0.0001, "Rate must be greater than 0").max(100000),
     minQuantity: z.number().int().min(1).max(10000000),
     maxQuantity: z.number().int().min(1).max(100000000),
