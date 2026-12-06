@@ -226,6 +226,11 @@ export const adminServiceUpdateSchema = z.object({
   name: z.string().trim().min(2).max(200).optional(),
 });
 
+export const adminServiceBulkSchema = z.object({
+  serviceIds: z.array(z.number().int().positive()).min(1).max(500),
+  isActive: z.boolean(),
+});
+
 export const adminCategoryCreateSchema = z.object({
   action: z.literal("create_category"),
   name: z

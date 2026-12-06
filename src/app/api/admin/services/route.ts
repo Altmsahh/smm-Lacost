@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import {
   adminCategoryCreateSchema,
+  adminServiceBulkSchema,
   adminServiceCreateSchema,
   adminServiceUpdateSchema,
   sanitizeSearchInput,
@@ -75,13 +76,59 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
     const searchBy = (searchParams.get("searchBy")?.trim() || "all") as ServiceSearchBy;
+    const categoryId = searchParams.get("categoryId")?.trim() || "all";
+    const providerId = searchParams.get("providerId")?.trim() || "all";
+    const rateFilter = searchParams.get("rateFilter")?.trim() || "all";
+    const status = searchParams.get("status")?.trim() || "all";
 
-    const where = buildServiceSearchWhere(query, searchBy);
+    const searchWhere = buildServiceSearchWhere(query, searchBy);
+    const andConditions: Prisma.ServiceWhereInput[] = [];
+    if (Object.keys(searchWhere).length > 0) {
+      andConditions.push(searchWhere);
+    }
+
+    if (/^[1-9]\d{0,8}$/.test(categoryId)) {
+      andConditions.push({ categoryId: Number(categoryId) });
+    }
+
+    if (providerId === "local") {
+      andConditions.push({ providerId: null });
+    } else if (/^[1-9]\d{0,8}$/.test(providerId)) {
+      andConditions.push({ providerId: Number(providerId) });
+    }
+
+    if (status === "active") {
+      andConditions.push({ isActive: true });
+    } else if (status === "disabled") {
+      andConditions.push({ isActive: false });
+    }
+
+    let orderBy: Prisma.ServiceOrderByWithRelationInput = { id: "asc" };
+    switch (rateFilter) {
+      case "rate_asc":
+        orderBy = { rate: "asc" };
+        break;
+      case "rate_desc":
+        orderBy = { rate: "desc" };
+        break;
+      case "lt_1":
+        andConditions.push({ rate: { lt: 1 } });
+        break;
+      case "1_5":
+        andConditions.push({ rate: { gte: 1, lte: 5 } });
+        break;
+      case "gt_5":
+        andConditions.push({ rate: { gt: 5 } });
+        break;
+    }
+
+    const where: Prisma.ServiceWhereInput =
+      andConditions.length > 0 ? { AND: andConditions } : {};
 
     const [services, categories, providers] = await Promise.all([
       prisma.service.findMany({
         where,
-        orderBy: { id: "asc" },
+        orderBy,
         include: ADMIN_SERVICE_INCLUDE,
       }),
       prisma.serviceCategory.findMany({
@@ -226,6 +273,28 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json();
+
+    if (Array.isArray(body?.serviceIds)) {
+      const bulkParsed = adminServiceBulkSchema.safeParse(body);
+      if (!bulkParsed.success) {
+        return NextResponse.json(
+          { error: bulkParsed.error.issues[0]?.message || "Invalid bulk update payload" },
+          { status: 400 }
+        );
+      }
+
+      const result = await prisma.service.updateMany({
+        where: { id: { in: bulkParsed.data.serviceIds } },
+        data: { isActive: bulkParsed.data.isActive },
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `${result.count} service(s) ${bulkParsed.data.isActive ? "activated" : "disabled"}`,
+        count: result.count,
+      });
+    }
+
     const validation = adminServiceUpdateSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
