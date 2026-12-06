@@ -304,7 +304,7 @@ export default function AddFundsPage() {
             <div className="pt-3 border-t border-zinc-800">
               <a
                 href={`https://wa.me/201069339675?text=${encodeURIComponent(
-                  "مرحباً، لدي استفسار بخصوص شحن الرصيد في سيرفر SMM Lacost"
+                  "مرحباً، لدي استفسار بخصوص شحن الرصيد في سيرفر Smm Lacost"
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"

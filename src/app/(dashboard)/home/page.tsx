@@ -113,7 +113,7 @@ export default function HomePage() {
           <div>
             <div className="flex items-center gap-2 mb-3">
               <span className="inline-block text-xs font-bold px-3 py-1 rounded-full bg-emerald-950/60 border border-[#00df82]/30 text-[#00df82]">
-                منصة لاكوست للخدمات
+                منصة Smm Lacost للخدمات
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-900 border border-[#00df82]/30 text-[#00df82]">
                 <span className="size-1.5 rounded-full bg-[#00df82] animate-pulse" />
@@ -162,7 +162,7 @@ export default function HomePage() {
               </div>
               <div>
                 <h3 className="text-lg font-black text-white flex items-center gap-2">
-                  إحصائيات خادم لاكوست المباشرة
+                  إحصائيات خادم Smm Lacost المباشرة
                   <Sparkles className="size-4 text-[#00df82]" />
                 </h3>
                 <p className="text-xs text-gray-400">

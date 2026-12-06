@@ -32,8 +32,8 @@ export default function TermsContent() {
           </div>
           <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white flex items-center gap-3">
             <span>شروط استخدام موقع</span>
-            <span className="text-[#00df82] drop-shadow-[0_0_15px_rgba(0,223,130,0.45)]">
-              Lacost SMM
+            <span className="text-[#00df82] drop-shadow-[0_0_15px_rgba(0,223,130,0.45)]" dir="ltr">
+              Smm Lacost
             </span>
           </h1>
           <p className="text-sm sm:text-base text-gray-300 leading-relaxed max-w-3xl">
@@ -49,7 +49,7 @@ export default function TermsContent() {
           <h2 className="text-[#00df82]">تمهيد</h2>
         </div>
         <p className="text-sm sm:text-base text-gray-300 leading-relaxed">
-          عزيزي المستخدم، باستخدامك لموقع <strong className="text-[#00df82]">Lacost SMM</strong>، سواء بالتصفح أو التسجيل أو طلب أي خدمة، فإنك توافق تلقائيًا على جميع الشروط والسياسات الموضحة أدناه، سواء قرأتها أم لا. نحتفظ بحق تعديل هذه الشروط في أي وقت دون إشعار مسبق، وتقع على عاتقك مسؤولية مراجعتها بشكل دوري.
+          عزيزي المستخدم، باستخدامك لموقع <strong className="text-[#00df82]" dir="ltr">Smm Lacost</strong>، سواء بالتصفح أو التسجيل أو طلب أي خدمة، فإنك توافق تلقائيًا على جميع الشروط والسياسات الموضحة أدناه، سواء قرأتها أم لا. نحتفظ بحق تعديل هذه الشروط في أي وقت دون إشعار مسبق، وتقع على عاتقك مسؤولية مراجعتها بشكل دوري.
         </p>
       </div>
 
@@ -361,7 +361,7 @@ export default function TermsContent() {
           <h2>إقرار الموافقة والالتزام</h2>
         </div>
         <p className="text-sm sm:text-base text-gray-200 leading-relaxed">
-          باستخدامك لموقع <strong className="text-[#00df82] font-bold">Lacost SMM</strong>، فإنك تقر بأنك قرأت وفهمت وتوافق على جميع الشروط المذكورة أعلاه بالكامل دون أي استثناء.
+          باستخدامك لموقع <strong className="text-[#00df82] font-bold" dir="ltr">Smm Lacost</strong>، فإنك تقر بأنك قرأت وفهمت وتوافق على جميع الشروط المذكورة أعلاه بالكامل دون أي استثناء.
         </p>
       </div>
     </div>

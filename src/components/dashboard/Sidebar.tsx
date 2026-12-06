@@ -55,9 +55,9 @@ export default function DashboardSidebar() {
             </div>
           </div>
           <div>
-            <h1 className="text-lg font-bold tracking-tight">
-              <span className="text-[#00df82] font-black drop-shadow-[0_0_12px_rgba(0,223,130,0.45)]">سيرفر</span>{" "}
-              <span className="text-white">لاكوست</span>
+            <h1 dir="ltr" className="text-lg font-bold tracking-tight text-right">
+              <span className="text-[#00df82] font-black drop-shadow-[0_0_12px_rgba(0,223,130,0.45)]">Smm</span>{" "}
+              <span className="text-white">Lacost</span>
             </h1>
             <p className="text-[10px] text-[#00df82]/80 font-semibold">
               لوحة تحكم احترافية

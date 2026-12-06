@@ -3,8 +3,8 @@ import TermsContent from "@/components/TermsContent";
 import { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "شروط الاستخدام | Lacost SMM",
-  description: "شروط وأحكام استخدام موقع Lacost SMM Panel",
+  title: "شروط الاستخدام | Smm Lacost",
+  description: "شروط وأحكام استخدام موقع Smm Lacost",
 };
 
 export default function DashboardTermsPage() {

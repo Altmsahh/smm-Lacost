@@ -120,7 +120,7 @@ export default function ServicesPage() {
           قائمة الخدمات
         </h1>
         <p className="text-sm text-gray-400 mt-1">
-          استعرض جميع الخدمات والأسعار المتوفرة في منصة لاكوست
+          استعرض جميع الخدمات والأسعار المتوفرة في Smm Lacost
         </p>
       </div>
 

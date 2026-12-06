@@ -338,7 +338,7 @@ export default function ApiAndProvidersPage() {
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  <span className="text-[#00df82] font-black drop-shadow-[0_0_10px_rgba(0,223,130,0.4)]">Api</span> Lacost
+                  واجهة برمجة <span dir="ltr" className="inline-block"><span className="text-[#00df82] font-black drop-shadow-[0_0_10px_rgba(0,223,130,0.4)]">Smm</span> Lacost</span>
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-950/70 border border-[#00df82]/40 text-[#00df82]">
                   الإصدار الثاني القياسي
@@ -470,7 +470,7 @@ export default function ApiAndProvidersPage() {
                   <tr className="hover:bg-zinc-800/30">
                     <td className="p-3.5 font-mono text-white font-bold">key</td>
                     <td className="p-3.5 text-gray-400 text-xs">نص</td>
-                    <td className="p-3.5 text-gray-300">مفتاح البرمجة الخاص بحسابك على سيرفر لاكوست</td>
+                    <td className="p-3.5 text-gray-300">مفتاح البرمجة الخاص بحسابك على Smm Lacost</td>
                   </tr>
                   <tr className="hover:bg-zinc-800/30">
                     <td className="p-3.5 font-mono text-white font-bold">action</td>
