@@ -380,10 +380,9 @@ export default function NewOrderPage() {
                 onClick={() => handleSelectPlatform(p.key)}
                 className={`
                   p-3 rounded-2xl border flex flex-col items-center justify-center gap-2 transition-all cursor-pointer group
-                  ${
-                    isActive
-                      ? "bg-emerald-950/60 text-[#00df82] border-[#00df82] shadow-[0_0_20px_rgba(0,223,130,0.25)] ring-1 ring-[#00df82]"
-                      : "bg-zinc-950/80 border-zinc-800/90 text-gray-300 hover:border-[#00df82]/40 hover:bg-zinc-900 hover:text-white"
+                  ${isActive
+                    ? "bg-emerald-950/60 text-[#00df82] border-[#00df82] shadow-[0_0_20px_rgba(0,223,130,0.25)] ring-1 ring-[#00df82]"
+                    : "bg-zinc-950/80 border-zinc-800/90 text-gray-300 hover:border-[#00df82]/40 hover:bg-zinc-900 hover:text-white"
                   }
                 `}
               >
@@ -420,7 +419,7 @@ export default function NewOrderPage() {
             }}
             className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm focus:outline-none focus:ring-2 focus:ring-gray-500/50"
           >
-            <option value="">— جميع أقسام {platforms.find((p) => p.key === activePlatform)?.label} —</option>
+            <option value=""> جميع الخدمات {platforms.find((p) => p.key === activePlatform)?.label} </option>
             {platformCategories.map((cat) => (
               <option key={cat.id} value={cat.id}>
                 {cat.name}
@@ -471,7 +470,7 @@ export default function NewOrderPage() {
             }
             className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm focus:outline-none focus:ring-2 focus:ring-gray-500/50"
           >
-            <option value="">— اختر الخدمة المطلوبة —</option>
+            <option value="">اختر الخدمة المطلوبة</option>
             {visibleServices.map((svc) => (
               <option key={svc.id} value={svc.id}>
                 [رقم: {svc.id}] — {svc.name} — {formatAmount(svc.rate)} / 1,000
@@ -620,10 +619,10 @@ export default function NewOrderPage() {
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-white tracking-tight">
-                  <span className="text-[#00df82] font-black">سيرفر</span> لاكوست
+                  <span className="text-[#00df82] font-black">Smm</span> Lacost
                 </h3>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950/60 text-[#00df82] border border-[#00df82]/40 font-semibold">
-                  خادم احترافي
+                  افضل سيرفر
                 </span>
               </div>
               <p className="text-xs text-gray-400 mt-0.5">

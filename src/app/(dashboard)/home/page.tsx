@@ -45,7 +45,7 @@ function getClientUser(): { user: User | null; username: string } {
       const name = parsed.username || (parsed.email ? parsed.email.split("@")[0] : "");
       if (name) return { user: parsed, username: name };
     }
-  } catch {}
+  } catch { }
   return { user: null, username: "" };
 }
 

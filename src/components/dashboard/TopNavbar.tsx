@@ -56,8 +56,8 @@ export default function TopNavbar() {
               </div>
             </div>
             <span className="text-sm font-bold tracking-tight text-white flex items-center gap-1">
-              <span className="text-[#00df82] font-black drop-shadow-[0_0_8px_rgba(0,223,130,0.45)]">سيرفر</span>
-              <span>لاكوست</span>
+              <span className="text-[#00df82] font-black drop-shadow-[0_0_8px_rgba(0,223,130,0.45)]">Smm</span>
+              <span>Lacost</span>
             </span>
           </Link>
 

@@ -139,7 +139,7 @@ export default function ApiAndProvidersPage() {
           fetchProviders();
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const handleCopy = (text: string, type: "key" | "url") => {
@@ -338,7 +338,7 @@ export default function ApiAndProvidersPage() {
             <div>
               <div className="flex items-center gap-2.5">
                 <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  <span className="text-[#00df82] font-black drop-shadow-[0_0_10px_rgba(0,223,130,0.4)]">واجهة برمجة</span> لاكوست
+                  <span className="text-[#00df82] font-black drop-shadow-[0_0_10px_rgba(0,223,130,0.4)]">Api</span> Lacost
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-950/70 border border-[#00df82]/40 text-[#00df82]">
                   الإصدار الثاني القياسي
@@ -414,11 +414,10 @@ export default function ApiAndProvidersPage() {
       <div className="flex flex-wrap gap-2.5 border-b border-zinc-800 pb-3">
         <button
           onClick={() => setActiveTab("docs")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${
-            activeTab === "docs"
-              ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
-              : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
-          }`}
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${activeTab === "docs"
+            ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
+            : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
+            }`}
         >
           <BookOpen className="size-4" />
           <span>دليل وتوثيق الواجهة البرمجية</span>
@@ -427,11 +426,10 @@ export default function ApiAndProvidersPage() {
         {isAdmin && (
           <button
             onClick={() => setActiveTab("providers")}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${
-              activeTab === "providers"
-                ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
-                : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
-            }`}
+            className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${activeTab === "providers"
+              ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
+              : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
+              }`}
           >
             <Server className="size-4" />
             <span>ربط وسحب الخدمات من سيرفرات أخرى ({providers.length})</span>
@@ -440,11 +438,10 @@ export default function ApiAndProvidersPage() {
 
         <button
           onClick={() => setActiveTab("code")}
-          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${
-            activeTab === "code"
-              ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
-              : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
-          }`}
+          className={`flex items-center gap-2 px-5 py-2.5 rounded-2xl text-sm font-semibold transition-all cursor-pointer border ${activeTab === "code"
+            ? "bg-[#00df82] text-black border-[#00df82] shadow-lg shadow-[#00df82]/25 font-bold"
+            : "bg-zinc-900/60 text-gray-400 border-zinc-800 hover:bg-zinc-800 hover:text-white hover:border-[#00df82]/30"
+            }`}
         >
           <Code className="size-4" />
           <span>أمثلة برمجية جاهزة للربط</span>
@@ -521,7 +518,7 @@ export default function ApiAndProvidersPage() {
 
             <p className="text-xs text-gray-400 font-semibold mt-2">نموذج الاستجابة:</p>
             <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`[
+              {`[
   {
     "service": 1,
     "name": "متابعين انستجرام [حقيقي - ضمان 30 يوم]",
@@ -590,7 +587,7 @@ export default function ApiAndProvidersPage() {
 
             <p className="text-xs text-gray-400 font-semibold mt-2">نموذج الاستجابة الناجحة:</p>
             <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-green-400 overflow-x-auto" dir="ltr">
-{`{
+              {`{
   "order": 14205
 }`}
             </pre>
@@ -629,7 +626,7 @@ export default function ApiAndProvidersPage() {
 
             <p className="text-xs text-gray-400 font-semibold mt-2">نموذج الاستجابة لطلب واحد:</p>
             <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`{
+              {`{
   "charge": "1.80",
   "start_count": "520",
   "status": "In progress",
@@ -650,7 +647,7 @@ export default function ApiAndProvidersPage() {
             </div>
 
             <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`{
+              {`{
   "balance": "85.50",
   "currency": "USD"
 }`}
@@ -675,11 +672,10 @@ export default function ApiAndProvidersPage() {
 
               {formMsg && (
                 <div
-                  className={`p-3.5 rounded-xl text-sm flex items-center gap-2.5 ${
-                    formMsg.type === "success"
-                      ? "bg-zinc-800 text-white border border-zinc-700"
-                      : "bg-red-950/50 text-red-300 border border-red-800"
-                  }`}
+                  className={`p-3.5 rounded-xl text-sm flex items-center gap-2.5 ${formMsg.type === "success"
+                    ? "bg-zinc-800 text-white border border-zinc-700"
+                    : "bg-red-950/50 text-red-300 border border-red-800"
+                    }`}
                 >
                   {formMsg.type === "success" ? (
                     <CheckCircle2 className="size-4 shrink-0" />
@@ -950,9 +946,8 @@ export default function ApiAndProvidersPage() {
                       {previewServices.map((s, i) => (
                         <tr
                           key={s.id}
-                          className={`border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors ${
-                            i % 2 === 0 ? "bg-zinc-900/40" : "bg-transparent"
-                          }`}
+                          className={`border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors ${i % 2 === 0 ? "bg-zinc-900/40" : "bg-transparent"
+                            }`}
                         >
                           <td className="px-4 py-3 font-mono text-xs text-gray-500">#{s.id}</td>
                           <td className="px-4 py-3 text-xs font-semibold text-gray-300">{s.category}</td>
@@ -992,11 +987,10 @@ export default function ApiAndProvidersPage() {
                 <button
                   key={lang}
                   onClick={() => setCodeLang(lang)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold uppercase transition-all cursor-pointer border ${
-                    codeLang === lang
-                      ? "bg-white text-black border-white"
-                      : "bg-zinc-950 text-gray-400 border-zinc-800 hover:text-white"
-                  }`}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-mono font-bold uppercase transition-all cursor-pointer border ${codeLang === lang
+                    ? "bg-white text-black border-white"
+                    : "bg-zinc-950 text-gray-400 border-zinc-800 hover:text-white"
+                    }`}
                 >
                   {lang === "node" ? "Node.js" : lang}
                 </button>
@@ -1009,14 +1003,14 @@ export default function ApiAndProvidersPage() {
             <div className="space-y-4">
               <p className="text-xs text-gray-300 font-semibold">1. الاستعلام عن الرصيد:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`curl -X POST "${apiEndpointUrl}" \\
+                {`curl -X POST "${apiEndpointUrl}" \\
   -d "key=${myApiKey || "YOUR_API_KEY"}" \\
   -d "action=balance"`}
               </pre>
 
               <p className="text-xs text-gray-300 font-semibold mt-4">2. إنشاء طلب جديد:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`curl -X POST "${apiEndpointUrl}" \\
+                {`curl -X POST "${apiEndpointUrl}" \\
   -d "key=${myApiKey || "YOUR_API_KEY"}" \\
   -d "action=add" \\
   -d "service=1" \\
@@ -1031,7 +1025,7 @@ export default function ApiAndProvidersPage() {
             <div className="space-y-4">
               <p className="text-xs text-gray-300 font-semibold">إنشاء طلب جديد بلغة PHP:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`<?php
+                {`<?php
 $ch = curl_init();
 curl_setopt($ch, CURLOPT_URL, "${apiEndpointUrl}");
 curl_setopt($ch, CURLOPT_POST, 1);
@@ -1059,7 +1053,7 @@ print_r($result);
             <div className="space-y-4">
               <p className="text-xs text-gray-300 font-semibold">تنفيذ الطلبات بلغة بايثون:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`import requests
+                {`import requests
 
 url = "${apiEndpointUrl}"
 payload = {
@@ -1082,7 +1076,7 @@ print("Order ID:", data.get("order"))`}
             <div className="space-y-4">
               <p className="text-xs text-gray-300 font-semibold">تنفيذ الطلبات بلغة جافاسكربت:</p>
               <pre className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 font-mono text-xs text-gray-300 overflow-x-auto" dir="ltr">
-{`const params = new URLSearchParams({
+                {`const params = new URLSearchParams({
   key: "${myApiKey || "YOUR_API_KEY"}",
   action: "add",
   service: "1",
