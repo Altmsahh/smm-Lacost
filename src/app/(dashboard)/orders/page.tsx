@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { ShoppingCart, ExternalLink, Search, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { ShoppingCart, ExternalLink, Search, Ticket } from "lucide-react";
 import { useCurrency } from "@/providers";
 import { sanitizeSearchInput } from "@/lib/validators";
 
@@ -71,14 +72,24 @@ export default function OrdersPage() {
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2.5 text-white">
-          <ShoppingCart className="size-6 text-gray-400" />
-          طلباتي
-        </h1>
-        <p className="text-sm text-gray-400 mt-1">
-          تتبع حالة طلباتك وتاريخ تنفيذها
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold flex items-center gap-2.5 text-white">
+            <ShoppingCart className="size-6 text-gray-400" />
+            طلباتي
+          </h1>
+          <p className="text-sm text-gray-400 mt-1">
+            تتبع حالة طلباتك وتاريخ تنفيذها
+          </p>
+        </div>
+
+        <Link
+          href="/tickets"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-950/90 border border-[#00df82]/40 text-[#00df82] text-xs font-extrabold transition-all w-fit"
+        >
+          <Ticket className="size-4" />
+          <span>فتح تذكرة دعم</span>
+        </Link>
       </div>
 
       {/* Filters */}
@@ -132,6 +143,7 @@ export default function OrdersPage() {
                   <th className="text-center px-4 py-3.5 font-medium">التكلفة</th>
                   <th className="text-center px-4 py-3.5 font-medium">الحالة</th>
                   <th className="text-center px-4 py-3.5 font-medium">التاريخ</th>
+                  <th className="text-center px-4 py-3.5 font-medium">الدعم</th>
                 </tr>
               </thead>
               <tbody>
@@ -167,6 +179,16 @@ export default function OrdersPage() {
                     </td>
                     <td className="px-4 py-3.5 text-center text-gray-500 text-xs font-mono">
                       {new Date(order.createdAt).toLocaleDateString("ar-EG")}
+                    </td>
+                    <td className="px-4 py-3.5 text-center">
+                      <Link
+                        href={`/tickets?orderId=${order.id}`}
+                        title="فتح تذكرة دعم بخصوص هذا الطلب"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/70 border border-[#00df82]/30 text-[#00df82] text-xs font-bold transition-colors"
+                      >
+                        <Ticket className="size-3.5" />
+                        <span>تذكرة</span>
+                      </Link>
                     </td>
                   </tr>
                 ))}

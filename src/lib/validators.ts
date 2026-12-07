@@ -292,6 +292,31 @@ export const adminTicketBulkSchema = z.object({
   status: z.enum(["open", "answered", "closed"]),
 });
 
+// ── User Ticket Schemas ──
+export const userTicketCreateSchema = z.object({
+  action: z.literal("create"),
+  subject: z
+    .string()
+    .trim()
+    .min(2, "يرجى كتابة عنوان للمشكلة (حرفان على الأقل)")
+    .max(160, "عنوان المشكلة طويل جداً"),
+  body: z
+    .string()
+    .trim()
+    .min(3, "يرجى شرح المشكلة بالتفصيل (3 أحرف على الأقل)")
+    .max(2000, "الرسالة طويلة جداً (الحد الأقصى 2000 حرف)"),
+});
+
+export const userTicketReplySchema = z.object({
+  action: z.literal("reply"),
+  ticketId: z.number().int().positive("رقم التذكرة غير صالح"),
+  body: z
+    .string()
+    .trim()
+    .min(1, "يرجى كتابة الرد قبل الإرسال")
+    .max(2000, "الرسالة طويلة جداً (الحد الأقصى 2000 حرف)"),
+});
+
 // ── Type Exports ──
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;

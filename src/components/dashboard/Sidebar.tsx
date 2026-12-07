@@ -16,6 +16,7 @@ import {
   ChevronRight,
   Server,
   ShieldCheck,
+  Ticket,
 } from "lucide-react";
 
 const navItems = [
@@ -25,6 +26,7 @@ const navItems = [
   { label: "طلباتي", href: "/orders", icon: ShoppingCart },
   { label: "تعويضات الطلبات", href: "/refunds", icon: RotateCcw },
   { label: "إضافة أموال", href: "/add-funds", icon: Wallet },
+  { label: "الدعم والتذاكر", href: "/tickets", icon: Ticket },
   { label: "واجهة البرمجة", href: "/api", icon: Server },
   { label: "شروط الاستخدام", href: "/terms", icon: ShieldCheck },
 ];

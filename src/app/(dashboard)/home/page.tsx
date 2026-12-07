@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   ArrowUpRight,
   Sparkles,
+  Ticket,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { authService } from "@/services";
@@ -133,7 +134,16 @@ export default function HomePage() {
               تحكم بجميع حملاتك لوسائل التواصل الاجتماعي، راقب تنفيذ الطلبات، واشحن رصيدك بكل سهولة.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <Link href="/tickets">
+              <Button
+                variant="outline"
+                className="border-[#00df82]/40 bg-emerald-950/40 hover:bg-emerald-950/70 text-[#00df82] font-bold px-4 py-2.5 rounded-xl cursor-pointer gap-2"
+              >
+                <Ticket className="size-4" />
+                <span>تذكرة دعم</span>
+              </Button>
+            </Link>
             <Link href="/add-funds">
               <Button
                 variant="outline"
@@ -339,7 +349,7 @@ export default function HomePage() {
       </div>
 
       {/* Quick Actions */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <Link href="/new-order" className="block group">
           <div className="p-6 rounded-2xl border border-zinc-800/90 bg-zinc-950/90 hover:border-[#00df82]/50 hover:shadow-[0_0_25px_rgba(0,223,130,0.15)] transition-all duration-300 h-full flex flex-col justify-between shadow-md">
             <div>
@@ -392,6 +402,28 @@ export default function HomePage() {
             </div>
             <Button className="mt-6 w-full bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 font-semibold rounded-xl cursor-pointer">
               شحن الرصيد
+            </Button>
+          </div>
+        </Link>
+
+        <Link href="/tickets" className="block group">
+          <div className="p-6 rounded-2xl border border-zinc-800 bg-zinc-900/80 hover:border-[#00df82]/40 hover:bg-zinc-900 transition-all duration-200 h-full flex flex-col justify-between shadow-md">
+            <div>
+              <div className="p-3 rounded-xl bg-emerald-950/60 border border-[#00df82]/30 text-[#00df82] w-fit mb-4 group-hover:scale-105 transition-transform">
+                <Ticket className="size-6" />
+              </div>
+              <h3 className="text-lg font-bold text-white group-hover:text-[#00df82] transition-colors">
+                الدعم والتذاكر
+              </h3>
+              <p className="text-sm text-gray-300 mt-1.5 leading-relaxed">
+                افتح تذكرة دعم وأرسل أي مشكلة في طلباتك مباشرة إلى الإدارة لحلها.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              className="mt-6 w-full border-[#00df82]/40 bg-emerald-950/30 hover:bg-emerald-950/60 text-[#00df82] font-bold rounded-xl cursor-pointer"
+            >
+              فتح تذكرة الآن
             </Button>
           </div>
         </Link>
