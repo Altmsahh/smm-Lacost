@@ -118,9 +118,9 @@ const searchFieldOptions: Array<{
   {
     value: "all",
     label: "All Fields",
-    placeholder: "Search Order ID, link, username, service ID, external ID, provider, IP...",
+    placeholder: "Search Order ID(s) e.g. 1,2,3,4, link, username, service ID, external ID, provider, IP...",
   },
-  { value: "order_id", label: "Order ID", placeholder: "Search by Order ID (e.g. 1024)..." },
+  { value: "order_id", label: "Order ID", placeholder: "Search by Order ID(s) (e.g. 1,2,3,4)..." },
   { value: "link", label: "Link", placeholder: "Search by target URL / link..." },
   { value: "username", label: "Username", placeholder: "Search by customer username or email..." },
   { value: "service_id", label: "Service ID", placeholder: "Search by Service ID..." },
@@ -424,14 +424,14 @@ export default function AdminOrdersManager({
     if (selectedOrdersList.length === 0) return;
     let text = "";
     if (copyType === "ids") {
-      text = selectedOrdersList.map((o) => o.id).join(", ");
+      text = selectedOrdersList.map((o) => o.id).join(",");
     } else if (copyType === "links") {
       text = selectedOrdersList.map((o) => o.link).join("\n");
     } else if (copyType === "external_ids") {
       const extIds = selectedOrdersList
         .map((o) => o.providerOrderId)
         .filter(Boolean);
-      text = extIds.length > 0 ? extIds.join(", ") : "No external IDs on selected orders";
+      text = extIds.length > 0 ? extIds.join(",") : "No external IDs on selected orders";
     } else {
       text = selectedOrdersList
         .map(
@@ -688,7 +688,7 @@ export default function AdminOrdersManager({
               type="text"
               value={search}
               onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
-              maxLength={120}
+              maxLength={500}
               placeholder={activeSearchMeta.placeholder}
               className="w-full h-10 px-2.5 bg-transparent text-white text-xs sm:text-sm placeholder:text-gray-500 focus:outline-none"
             />

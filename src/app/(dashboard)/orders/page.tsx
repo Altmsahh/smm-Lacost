@@ -60,11 +60,20 @@ export default function OrdersPage() {
   const filtered = orders.filter((o) => {
     if (statusFilter !== "all" && o.status !== statusFilter) return false;
     if (search.trim()) {
-      const q = search.toLowerCase();
+      const q = search.trim().toLowerCase();
+      if (q.includes(",")) {
+        const tokens = q
+          .split(",")
+          .map((t) => t.trim().replace(/^#/, ""))
+          .filter(Boolean);
+        if (tokens.length > 0 && tokens.every((t) => /^\d+$/.test(t))) {
+          return tokens.includes(o.id.toString());
+        }
+      }
       return (
         o.serviceName.toLowerCase().includes(q) ||
         o.link.toLowerCase().includes(q) ||
-        o.id.toString().includes(q)
+        o.id.toString().includes(q.replace(/^#/, ""))
       );
     }
     return true;
@@ -100,8 +109,8 @@ export default function OrdersPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(sanitizeSearchInput(e.target.value))}
-            maxLength={80}
-            placeholder="ابحث برقم الطلب، الخدمة، أو الرابط..."
+            maxLength={500}
+            placeholder="ابحث برقم الطلب (مثل 1,2,3,4)، الخدمة، أو الرابط..."
             className="w-full h-11 pr-11 pl-4 rounded-xl border border-zinc-800 bg-zinc-900 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-gray-500/50"
           />
         </div>

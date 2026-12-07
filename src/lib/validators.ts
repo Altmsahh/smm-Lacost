@@ -27,8 +27,8 @@ export const REGEX = {
   PROVIDER_USERNAME: /^[a-zA-Z0-9._@-]{2,50}$/,
   /** Markup percentage 0 - 500 */
   MARKUP_PERCENT: /^(?:0|[1-9]\d{0,2})$/,
-  /** Safe search query (Arabic/English letters, digits, spaces, common URL/IP/ID symbols) */
-  SEARCH_QUERY: /^[\p{L}\p{N}\s._:/@#+\-?=&]{0,120}$/u,
+  /** Safe search query (Arabic/English letters, digits, spaces, commas, common URL/IP/ID symbols) */
+  SEARCH_QUERY: /^[\p{L}\p{N}\s,._:/@#+\-?=&]{0,500}$/u,
   /** Comma-separated positive integer IDs for API v2 batch status */
   ORDER_ID_LIST: /^[1-9]\d{0,8}(?:\s*,\s*[1-9]\d{0,8}){0,99}$/,
   /** Supported API v2 actions */
@@ -39,7 +39,7 @@ export const REGEX = {
 
 /** Strips disallowed characters from search inputs cleanly */
 export function sanitizeSearchInput(value: string): string {
-  return value.replace(/[^\p{L}\p{N}\s._:/@#+\-?=&]/gu, "").slice(0, 120);
+  return value.replace(/[^\p{L}\p{N}\s,._:/@#+\-?=&]/gu, "").slice(0, 500);
 }
 
 // ── Common Field Schemas ──

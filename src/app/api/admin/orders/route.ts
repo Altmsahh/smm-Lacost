@@ -29,6 +29,25 @@ type OrderSearchBy =
   | "provider"
   | "ip_address";
 
+function parseCommaSeparatedTokens(query: string): string[] {
+  if (!query.includes(",")) return [];
+  return query
+    .split(",")
+    .map((part) => part.trim().replace(/^#/, ""))
+    .filter(Boolean);
+}
+
+function parseCommaSeparatedIds(query: string): number[] {
+  const tokens = parseCommaSeparatedTokens(query);
+  if (tokens.length === 0) return [];
+  const ids: number[] = [];
+  for (const token of tokens) {
+    if (!/^[1-9]\d{0,8}$/.test(token)) return [];
+    ids.push(Number(token));
+  }
+  return Array.from(new Set(ids));
+}
+
 function buildOrderSearchWhere(
   rawQuery: string,
   searchBy: OrderSearchBy
@@ -38,9 +57,12 @@ function buildOrderSearchWhere(
 
   const strippedHash = query.replace(/^#/, "");
   const numericId = /^[1-9]\d{0,8}$/.test(strippedHash) ? Number(strippedHash) : null;
+  const commaIds = parseCommaSeparatedIds(query);
+  const commaTokens = parseCommaSeparatedTokens(query);
 
   switch (searchBy) {
     case "order_id":
+      if (commaIds.length > 0) return { id: { in: commaIds } };
       return numericId ? { id: numericId } : { id: -1 };
     case "link":
       return { link: { contains: query, mode: "insensitive" } };
@@ -52,6 +74,14 @@ function buildOrderSearchWhere(
         ],
       };
     case "service_id":
+      if (commaIds.length > 0) {
+        return {
+          OR: [
+            { serviceId: { in: commaIds } },
+            { service: { providerServiceId: { in: commaIds } } },
+          ],
+        };
+      }
       return numericId
         ? {
             OR: [
@@ -61,6 +91,9 @@ function buildOrderSearchWhere(
           }
         : { serviceName: { contains: query, mode: "insensitive" } };
     case "external_id":
+      if (commaTokens.length > 0) {
+        return { providerOrderId: { in: commaTokens } };
+      }
       return { providerOrderId: { contains: strippedHash, mode: "insensitive" } };
     case "provider":
       return {
@@ -76,12 +109,22 @@ function buildOrderSearchWhere(
     default:
       return {
         OR: [
-          ...(numericId
+          ...(commaIds.length > 0
             ? [
-                { id: numericId },
-                { serviceId: numericId },
-                { service: { providerServiceId: numericId } },
+                { id: { in: commaIds } },
+                { serviceId: { in: commaIds } },
+                { service: { providerServiceId: { in: commaIds } } },
+                { providerOrderId: { in: commaIds.map(String) } },
               ]
+            : numericId
+              ? [
+                  { id: numericId },
+                  { serviceId: numericId },
+                  { service: { providerServiceId: numericId } },
+                ]
+              : []),
+          ...(commaTokens.length > 0 && commaIds.length === 0
+            ? [{ providerOrderId: { in: commaTokens } }]
             : []),
           { link: { contains: query, mode: "insensitive" } },
           { user: { username: { contains: query, mode: "insensitive" } } },
