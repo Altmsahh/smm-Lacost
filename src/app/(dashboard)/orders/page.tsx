@@ -2,7 +2,17 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { ShoppingCart, ExternalLink, Search, Ticket, RefreshCw, TrendingUp } from "lucide-react";
+import {
+  ShoppingCart,
+  ExternalLink,
+  Search,
+  Ticket,
+  RefreshCw,
+  TrendingUp,
+  Copy,
+  CheckCircle2,
+  X,
+} from "lucide-react";
 import { useCurrency } from "@/providers";
 import { sanitizeSearchInput } from "@/lib/validators";
 
@@ -80,6 +90,8 @@ export default function OrdersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [copiedIds, setCopiedIds] = useState(false);
 
   const fetchOrders = useCallback(async (options?: { force?: boolean; silent?: boolean }) => {
     const force = options?.force ?? false;
@@ -95,6 +107,9 @@ export default function OrdersPage() {
       const data = await res.json();
       if (data.success && Array.isArray(data.data)) {
         setOrders(data.data);
+        setSelectedIds((prev) =>
+          prev.filter((id) => data.data.some((o: OrderItem) => o.id === id))
+        );
       }
     } catch (err) {
       console.error("Failed to fetch orders", err);
@@ -143,6 +158,41 @@ export default function OrdersPage() {
     }
     return true;
   });
+
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((o) => selectedIds.includes(o.id));
+
+  const toggleSelectAll = () => {
+    if (allFilteredSelected) {
+      const filteredSet = new Set(filtered.map((o) => o.id));
+      setSelectedIds((prev) => prev.filter((id) => !filteredSet.has(id)));
+    } else {
+      const next = new Set(selectedIds);
+      filtered.forEach((o) => next.add(o.id));
+      setSelectedIds(Array.from(next));
+    }
+  };
+
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleCopySelectedIds = async () => {
+    if (selectedIds.length === 0) return;
+    const orderedSelection = orders
+      .filter((o) => selectedIds.includes(o.id))
+      .map((o) => o.id);
+    const text = (orderedSelection.length > 0 ? orderedSelection : selectedIds).join(",");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIds(true);
+      setTimeout(() => setCopiedIds(false), 2000);
+    } catch (err) {
+      console.error("Failed to copy selected IDs:", err);
+    }
+  };
 
   return (
     <div className="w-full p-2 sm:p-4 lg:p-6 space-y-6">
@@ -211,6 +261,47 @@ export default function OrdersPage() {
         </select>
       </div>
 
+      {/* Multi-Select Copy IDs Toolbar */}
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl border border-[#00df82]/35 bg-emerald-950/30 shadow-lg">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-white">
+            <span className="px-2.5 py-0.5 rounded-lg bg-[#00df82] text-black font-mono font-extrabold text-xs">
+              {selectedIds.length}
+            </span>
+            <span>طلب محدد</span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopySelectedIds}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00df82] hover:bg-[#10e57a] text-black text-xs font-extrabold transition-all cursor-pointer shadow-md shadow-[#00df82]/20"
+            >
+              {copiedIds ? (
+                <>
+                  <CheckCircle2 className="size-3.5" />
+                  <span>تم نسخ الـ IDs!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="size-3.5" />
+                  <span>نسخ أرقام الطلبات ({selectedIds.length})</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-gray-300 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+            >
+              <X className="size-3.5" />
+              <span>إلغاء التحديد</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Orders Table */}
       {filtered.length === 0 ? (
         <div className="text-center py-20 rounded-2xl border border-zinc-800 bg-zinc-900/60 shadow-xl">
@@ -228,6 +319,15 @@ export default function OrdersPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-zinc-950/80 border-b border-zinc-800 text-gray-400">
+                  <th className="w-px px-3 py-3.5 text-center">
+                    <input
+                      type="checkbox"
+                      aria-label="تحديد جميع الطلبات"
+                      checked={allFilteredSelected}
+                      onChange={toggleSelectAll}
+                      className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                    />
+                  </th>
                   <th className="text-right px-4 py-3.5 font-medium">رقم الطلب</th>
                   <th className="text-right px-4 py-3.5 font-medium">الخدمة</th>
                   <th className="text-right px-4 py-3.5 font-medium">الرابط</th>
@@ -246,8 +346,23 @@ export default function OrdersPage() {
                   const progress = getOrderProgress(order);
                   const isCancelledOrRefunded =
                     order.status === "cancelled" || order.status === "refunded";
+                  const isChecked = selectedIds.includes(order.id);
                   return (
-                    <tr key={order.id} className="border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors">
+                    <tr
+                      key={order.id}
+                      className={`border-b border-zinc-800/60 transition-colors ${
+                        isChecked ? "bg-emerald-950/20" : "hover:bg-zinc-800/40"
+                      }`}
+                    >
+                      <td className="w-px px-3 py-3.5 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`تحديد الطلب ${order.id}`}
+                          checked={isChecked}
+                          onChange={() => toggleSelectOne(order.id)}
+                          className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                        />
+                      </td>
                       <td className="px-4 py-3.5 font-mono text-xs text-gray-500">{order.id}</td>
                       <td className="px-4 py-3.5 font-medium text-gray-200 max-w-[200px] truncate">
                         {order.serviceName}
