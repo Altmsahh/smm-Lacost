@@ -853,6 +853,9 @@ export default function AdminOrdersManager({
                   const busy = updatingId === order.id;
                   const providerName = order.service?.provider?.name;
                   const isAutoMode = Boolean(order.providerOrderId || order.service?.providerId);
+                  const providerDisplayId =
+                    order.providerOrderId ||
+                    (order.service?.providerId ? String(order.service.providerId) : null);
                   const menuOpenForRow = actionsMenu?.order.id === order.id;
 
                   return (
@@ -862,9 +865,16 @@ export default function AdminOrdersManager({
                         <div className="font-mono font-bold text-[#00df82] text-xs">
                           {order.id}
                         </div>
-                        {order.providerOrderId && (
-                          <div className="text-[10px] font-mono text-gray-400">
-                            Ext {order.providerOrderId}
+                        {providerDisplayId && (
+                          <div
+                            title={
+                              order.providerOrderId
+                                ? `Provider Order ID: ${order.providerOrderId}`
+                                : `Provider ID: ${order.service?.providerId}`
+                            }
+                            className="text-[10px] font-mono text-gray-400"
+                          >
+                            {providerDisplayId}
                           </div>
                         )}
                       </td>
@@ -912,20 +922,25 @@ export default function AdminOrdersManager({
 
                       {/* 6. Service (Expanded wide column) */}
                       <td className="min-w-[240px] w-[30%] px-3.5 py-3 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-gray-300">
+                        <div className="flex items-start gap-1.5">
+                          <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-gray-300 shrink-0 mt-0.5">
                             {order.serviceId}
                           </span>
-                          {providerName && (
+                          <span
+                            className="text-xs font-medium text-gray-200 leading-snug line-clamp-2"
+                            title={order.serviceName}
+                          >
+                            {order.serviceName}
+                          </span>
+                        </div>
+                        {providerName && (
+                          <div>
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-[#00df82]/25 text-[10px] font-semibold text-[#00df82]">
                               <Server className="size-2.5" />
                               {providerName}
                             </span>
-                          )}
-                        </div>
-                        <div className="text-xs font-medium text-gray-200 leading-snug line-clamp-2" title={order.serviceName}>
-                          {order.serviceName}
-                        </div>
+                          </div>
+                        )}
                       </td>
 
                       {/* 7. Status */}
