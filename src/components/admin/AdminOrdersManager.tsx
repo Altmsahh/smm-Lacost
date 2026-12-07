@@ -678,6 +678,10 @@ export default function AdminOrdersManager({
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (search.trim() && statusFilter !== "all") {
+              setStatusFilter("all");
+              return;
+            }
             loadOrders(search, statusFilter, searchBy);
           }}
           className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 2xl:min-w-[540px]"
@@ -713,7 +717,11 @@ export default function AdminOrdersManager({
                 const nextField = e.target.value as SearchField;
                 setSearchBy(nextField);
                 if (search.trim()) {
-                  loadOrders(search, statusFilter, nextField);
+                  if (statusFilter !== "all") {
+                    setStatusFilter("all");
+                  } else {
+                    loadOrders(search, statusFilter, nextField);
+                  }
                 }
               }}
               className="h-10 pl-2.5 pr-3 bg-transparent text-xs font-semibold text-gray-300 hover:text-white focus:outline-none cursor-pointer"
