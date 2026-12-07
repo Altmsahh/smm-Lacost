@@ -26,6 +26,7 @@ import {
   MoreVertical,
   Copy,
   Ban,
+  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -196,6 +197,10 @@ export default function AdminOrdersManager({
   );
   const [providerFilter, setProviderFilter] = useState<string>("all");
   const [serviceFilter, setServiceFilter] = useState<string>("all");
+  const [serviceMenuOpen, setServiceMenuOpen] = useState<boolean>(false);
+  const [serviceMenuSearch, setServiceMenuSearch] = useState<string>("");
+  const serviceMenuRef = useRef<HTMLDivElement>(null);
+  const serviceSearchInputRef = useRef<HTMLInputElement>(null);
   const [modeFilter, setModeFilter] = useState<string>("all");
   const [chargeFrom, setChargeFrom] = useState<string>("");
   const [chargeTo, setChargeTo] = useState<string>("");
@@ -301,14 +306,20 @@ export default function AdminOrdersManager({
   }, [statusFilter, providerFilter, serviceFilter, modeFilter]);
 
   useEffect(() => {
-    if (!chargeMenuOpen) return;
+    if (!chargeMenuOpen && !serviceMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (chargeMenuRef.current && !chargeMenuRef.current.contains(e.target as Node)) {
         setChargeMenuOpen(false);
       }
+      if (serviceMenuRef.current && !serviceMenuRef.current.contains(e.target as Node)) {
+        setServiceMenuOpen(false);
+      }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setChargeMenuOpen(false);
+      if (e.key === "Escape") {
+        setChargeMenuOpen(false);
+        setServiceMenuOpen(false);
+      }
     };
     document.addEventListener("mousedown", handleOutside);
     document.addEventListener("keydown", handleEsc);
@@ -316,7 +327,14 @@ export default function AdminOrdersManager({
       document.removeEventListener("mousedown", handleOutside);
       document.removeEventListener("keydown", handleEsc);
     };
-  }, [chargeMenuOpen]);
+  }, [chargeMenuOpen, serviceMenuOpen]);
+
+  useEffect(() => {
+    if (serviceMenuOpen) {
+      const timer = setTimeout(() => serviceSearchInputRef.current?.focus(), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [serviceMenuOpen]);
 
   useEffect(() => {
     if (!actionsMenu) return;
@@ -521,6 +539,20 @@ export default function AdminOrdersManager({
     if (f) return `From $${f}`;
     if (t) return `Up to $${t}`;
     return "All Charges";
+  })();
+
+  const filteredServiceOptions = (() => {
+    const q = serviceMenuSearch.trim().toLowerCase();
+    if (!q) return serviceOptions;
+    return serviceOptions.filter(
+      (svc) => String(svc.id).includes(q) || svc.name.toLowerCase().includes(q)
+    );
+  })();
+
+  const selectedServiceSummary = (() => {
+    if (serviceFilter === "all") return "All Services";
+    const found = serviceOptions.find((svc) => String(svc.id) === serviceFilter);
+    return found ? `${found.id} - ${found.name}` : `Service ${serviceFilter}`;
   })();
 
   const activeSearchMeta =
@@ -783,25 +815,120 @@ export default function AdminOrdersManager({
           </select>
         </div>
 
-        {/* Service Menu */}
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 transition-colors xl:flex-1 min-w-0">
-          <Layers className="size-3.5 text-[#00df82] shrink-0" />
-          <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
-            Service:
-          </span>
-          <select
+        {/* Searchable Service Menu */}
+        <div ref={serviceMenuRef} className="relative xl:flex-1 min-w-0">
+          <button
+            type="button"
+            aria-expanded={serviceMenuOpen}
             aria-label="Filter by service"
-            value={serviceFilter}
-            onChange={(e) => setServiceFilter(e.target.value)}
-            className="w-full bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer truncate"
+            onClick={() => setServiceMenuOpen((prev) => !prev)}
+            className={`w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl border transition-colors cursor-pointer ${
+              serviceMenuOpen || serviceFilter !== "all"
+                ? "border-[#00df82]/50 bg-zinc-900 text-white"
+                : "border-zinc-800 bg-zinc-900/80 hover:border-zinc-700 text-white"
+            }`}
           >
-            <option value="all" className="bg-zinc-950 text-white">All Services</option>
-            {serviceOptions.map((svc) => (
-              <option key={svc.id} value={String(svc.id)} className="bg-zinc-950 text-white">
-                {svc.id} - {svc.name}
-              </option>
-            ))}
-          </select>
+            <span className="flex items-center gap-2 min-w-0">
+              <Layers className="size-3.5 text-[#00df82] shrink-0" />
+              <span className="text-[11px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
+                Service:
+              </span>
+              <span className="text-xs font-semibold text-white truncate">
+                {selectedServiceSummary}
+              </span>
+            </span>
+            <ChevronDown
+              className={`size-3.5 text-gray-400 shrink-0 transition-transform ${
+                serviceMenuOpen ? "rotate-180 text-[#00df82]" : ""
+              }`}
+            />
+          </button>
+
+          {serviceMenuOpen && (
+            <div className="absolute left-0 top-full mt-2 z-50 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-2xl border border-zinc-800 bg-zinc-950 p-2.5 shadow-2xl shadow-black/90 space-y-2">
+              {/* Service Search Input (Name or ID) */}
+              <div className="relative flex items-center rounded-xl border border-zinc-800 bg-zinc-900 focus-within:border-[#00df82]/60 focus-within:ring-1 focus-within:ring-[#00df82]/40">
+                <Search className="size-3.5 text-gray-500 ml-2.5 shrink-0" />
+                <input
+                  ref={serviceSearchInputRef}
+                  type="text"
+                  value={serviceMenuSearch}
+                  onChange={(e) => setServiceMenuSearch(sanitizeSearchInput(e.target.value))}
+                  maxLength={120}
+                  placeholder="Search service by ID or name..."
+                  className="w-full h-9 px-2 bg-transparent text-xs text-white placeholder:text-gray-500 focus:outline-none"
+                />
+                {serviceMenuSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear service search"
+                    onClick={() => setServiceMenuSearch("")}
+                    className="p-1.5 mr-1 text-gray-500 hover:text-white cursor-pointer"
+                  >
+                    <X className="size-3" />
+                  </button>
+                )}
+              </div>
+
+              {/* Filtered Services List */}
+              <div className="max-h-64 overflow-y-auto space-y-1 pr-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setServiceFilter("all");
+                    setServiceMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left ${
+                    serviceFilter === "all"
+                      ? "bg-emerald-950/60 text-[#00df82] border border-[#00df82]/35 font-bold"
+                      : "text-gray-200 hover:bg-zinc-900 border border-transparent"
+                  }`}
+                >
+                  <span>All Services</span>
+                  {serviceFilter === "all" && <Check className="size-3.5 shrink-0" />}
+                </button>
+
+                {filteredServiceOptions.length === 0 ? (
+                  <div className="py-5 text-center text-xs text-gray-500">
+                    No matching services found
+                  </div>
+                ) : (
+                  filteredServiceOptions.map((svc) => {
+                    const isSelected = serviceFilter === String(svc.id);
+                    return (
+                      <button
+                        key={svc.id}
+                        type="button"
+                        onClick={() => {
+                          setServiceFilter(String(svc.id));
+                          setServiceMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer text-left ${
+                          isSelected
+                            ? "bg-emerald-950/60 text-white border border-[#00df82]/35 font-bold"
+                            : "text-gray-200 hover:bg-zinc-900 border border-transparent"
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold shrink-0 border ${
+                              isSelected
+                                ? "bg-[#00df82] text-black border-[#00df82]"
+                                : "bg-zinc-900 text-[#00df82] border-zinc-800"
+                            }`}
+                          >
+                            {svc.id}
+                          </span>
+                          <span className="truncate">{svc.name}</span>
+                        </span>
+                        {isSelected && <Check className="size-3.5 text-[#00df82] shrink-0" />}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Mode Menu */}
