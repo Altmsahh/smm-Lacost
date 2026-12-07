@@ -46,6 +46,15 @@ function getOrderProgress(order: OrderItem): {
     };
   }
 
+  if (order.status === "cancelled" || order.status === "refunded") {
+    return {
+      delivered: 0,
+      remaining: 0,
+      ratePercent: 0,
+      barColor: "bg-red-400",
+    };
+  }
+
   const isLegacyUnstartedPending =
     order.status === "pending" &&
     (order.remains ?? 0) === 0 &&
@@ -60,7 +69,6 @@ function getOrderProgress(order: OrderItem): {
   let barColor = "bg-[#00df82]";
   if (order.status === "partial") barColor = "bg-orange-400";
   else if (order.status === "processing") barColor = "bg-cyan-400";
-  else if (order.status === "cancelled" || order.status === "refunded") barColor = "bg-red-400";
 
   return { delivered, remaining, ratePercent, barColor };
 }
@@ -235,6 +243,8 @@ export default function OrdersPage() {
               <tbody>
                 {filtered.map((order) => {
                   const progress = getOrderProgress(order);
+                  const isCancelledOrRefunded =
+                    order.status === "cancelled" || order.status === "refunded";
                   return (
                     <tr key={order.id} className="border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors">
                       <td className="px-4 py-3.5 font-mono text-xs text-gray-500">{order.id}</td>
@@ -263,9 +273,11 @@ export default function OrdersPage() {
                       <td className="px-4 py-3.5 text-center font-mono">
                         <span
                           className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${
-                            progress.remaining === 0
-                              ? "bg-emerald-950/40 text-[#00df82] border-[#00df82]/30"
-                              : "bg-amber-950/30 text-amber-300 border-amber-800/40"
+                            isCancelledOrRefunded
+                              ? "bg-red-950/30 text-red-300 border-red-800/40"
+                              : progress.remaining === 0
+                                ? "bg-emerald-950/40 text-[#00df82] border-[#00df82]/30"
+                                : "bg-amber-950/30 text-amber-300 border-amber-800/40"
                           }`}
                         >
                           {progress.remaining.toLocaleString()}
@@ -274,11 +286,21 @@ export default function OrdersPage() {
                       <td className="px-4 py-3.5 min-w-[140px]">
                         <div className="flex flex-col items-center gap-1">
                           <div className="w-full max-w-[130px] flex items-center justify-between text-[11px] font-mono">
-                            <span className="text-[#00df82] font-bold flex items-center gap-1">
+                            <span
+                              className={`font-bold flex items-center gap-1 ${
+                                isCancelledOrRefunded ? "text-red-400" : "text-[#00df82]"
+                              }`}
+                            >
                               <TrendingUp className="size-3" />
                               +{progress.delivered.toLocaleString()}
                             </span>
-                            <span className="text-gray-200 font-bold">{progress.ratePercent}%</span>
+                            <span
+                              className={`font-bold ${
+                                isCancelledOrRefunded ? "text-red-300" : "text-gray-200"
+                              }`}
+                            >
+                              {progress.ratePercent}%
+                            </span>
                           </div>
                           <div className="w-full max-w-[130px] h-1.5 rounded-full bg-zinc-800 overflow-hidden">
                             <div
