@@ -3,14 +3,18 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 
 export type Currency = "USD" | "EGP";
+export type RateSource = "binance_p2p" | "er_api" | "fallback";
 
 interface CurrencyContextValue {
   currency: Currency;
   usdToEgpRate: number;
+  rateSource: RateSource;
+  lastUpdated: string | null;
   loading: boolean;
   symbol: string;
   setCurrency: (c: Currency) => void;
   toggleCurrency: () => void;
+  refreshRate: () => Promise<void>;
   formatAmount: (usdAmount: number, decimals?: number) => string;
   convertFromUsd: (usdAmount: number) => number;
   convertToUsd: (egpAmount: number) => number;
@@ -20,10 +24,43 @@ const CurrencyContext = createContext<CurrencyContextValue | undefined>(undefine
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrencyState] = useState<Currency>("USD");
-  const [usdToEgpRate, setUsdToEgpRate] = useState<number>(50.0);
+  const [usdToEgpRate, setUsdToEgpRate] = useState<number>(55.0);
+  const [rateSource, setRateSource] = useState<RateSource>("binance_p2p");
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Load saved currency from localStorage on mount
+  const fetchRate = useCallback(async (forceRefresh = false) => {
+    try {
+      const res = await fetch(
+        forceRefresh ? "/api/currency/rates?refresh=1" : "/api/currency/rates"
+      );
+      const data = await res.json();
+      if (data.success && typeof data.rate === "number") {
+        setUsdToEgpRate(data.rate);
+        if (
+          data.source === "binance_p2p" ||
+          data.source === "er_api" ||
+          data.source === "fallback"
+        ) {
+          setRateSource(data.source);
+        }
+        if (typeof data.lastUpdated === "string") {
+          setLastUpdated(data.lastUpdated);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch live currency rate:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const refreshRate = useCallback(async () => {
+    setLoading(true);
+    await fetchRate(true);
+  }, [fetchRate]);
+
+  // Load saved currency from localStorage on mount & keep daily Binance USDT/EGP rate fresh
   useEffect(() => {
     try {
       const saved = localStorage.getItem("preferred_currency") as Currency | null;
@@ -34,17 +71,12 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
 
-    // Fetch live rate from our internal API
-    fetch("/api/currency/rates")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && typeof data.rate === "number") {
-          setUsdToEgpRate(data.rate);
-        }
-      })
-      .catch((err) => console.error("Failed to fetch live currency rate:", err))
-      .finally(() => setLoading(false));
-  }, []);
+    fetchRate(false);
+    const interval = setInterval(() => {
+      fetchRate(false);
+    }, 30 * 60 * 1000);
+    return () => clearInterval(interval);
+  }, [fetchRate]);
 
   const setCurrency = useCallback((c: Currency) => {
     setCurrencyState(c);
@@ -103,10 +135,13 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       value={{
         currency,
         usdToEgpRate,
+        rateSource,
+        lastUpdated,
         loading,
         symbol,
         setCurrency,
         toggleCurrency,
+        refreshRate,
         formatAmount,
         convertFromUsd,
         convertToUsd,

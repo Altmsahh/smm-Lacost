@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { vodafoneDepositSchema } from "@/lib/validators";
+import { getUsdToEgpRate } from "@/lib/exchange-rate";
 
 export async function GET(request: NextRequest) {
   try {
@@ -48,7 +49,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { amount, phone, transferredAmount, amountInUsd } = validation.data;
+    const { amount, phone, transferredAmount } = validation.data;
 
     if (Math.abs(amount - transferredAmount) > 0.001) {
       return NextResponse.json(
@@ -60,10 +61,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Determine credited amount in USD
-    const creditAmount = amountInUsd && typeof amountInUsd === "number" && amountInUsd > 0
-      ? parseFloat(amountInUsd.toFixed(2))
-      : parseFloat((amount / 50.0).toFixed(2));
+    // Calculate credited USD on server from the live Binance P2P USDT/EGP rate (+5% bonus >= 500 EGP)
+    const rateInfo = await getUsdToEgpRate();
+    const baseUsd = amount / (rateInfo.rate || 55.0);
+    const totalUsd = amount >= 500 ? baseUsd * 1.05 : baseUsd;
+    const creditAmount = parseFloat(totalUsd.toFixed(2));
 
     // Atomically update balance and create transaction
     const [updatedUser] = await prisma.$transaction([
@@ -78,7 +80,7 @@ export async function POST(request: NextRequest) {
           amount: creditAmount,
           balanceBefore: user.balance,
           balanceAfter: user.balance + creditAmount,
-          description: `إيداع فودافون كاش (${amount} ج.م = $${creditAmount} دولار) — المحفظة: ${phone} — المبلغ المحول: ${transferredAmount} ج.م`,
+          description: `إيداع فودافون كاش (${amount} ج.م = $${creditAmount} دولار بسعر ${rateInfo.rate} ج.م) — المحفظة: ${phone} — المبلغ المحول: ${transferredAmount} ج.م`,
         },
       }),
     ]);
@@ -91,6 +93,8 @@ export async function POST(request: NextRequest) {
         amountEgp: amount,
         transferredAmountEgp: transferredAmount,
         amountUsd: creditAmount,
+        exchangeRate: rateInfo.rate,
+        exchangeSource: rateInfo.source,
         phone,
         balanceBefore: user.balance,
         balanceAfter: updatedUser.balance,

@@ -197,13 +197,17 @@ export default function AddFundsPage() {
         return;
       }
 
+      const creditedUsd =
+        typeof data?.transaction?.amountUsd === "number"
+          ? data.transaction.amountUsd
+          : totalUsdWithBonus;
       setSuccessMsg(
-        `تم تسجيل عملية الإيداع بنجاح! تم إضافة $${totalUsdWithBonus.toFixed(2)} دولار إلى رصيدك.`
+        `تم تسجيل عملية الإيداع بنجاح! تم إضافة $${creditedUsd.toFixed(2)} دولار إلى رصيدك.`
       );
       setPhone("");
       setTransferredAmount("");
       if (user) {
-        const updated = { ...user, balance: data.newBalance ?? user.balance + totalUsdWithBonus };
+        const updated = { ...user, balance: data.newBalance ?? user.balance + creditedUsd };
         setUser(updated);
         localStorage.setItem("auth_user", JSON.stringify(updated));
       }
@@ -259,7 +263,9 @@ export default function AddFundsPage() {
             <Sparkles className="size-4 animate-pulse" />
             <span>⚡ عرض خاص: بونص تلقائي 5% إضافي عند شحن 500 جنيه مصري أو أكثر!</span>
           </div>
-          <span className="text-gray-400 font-mono">سعر الصرف: 1 دولار ≈ {usdToEgpRate.toFixed(2)} ج.م</span>
+          <span className="text-gray-400 font-mono">
+            سعر الصرف اليومي (USDT Binance): 1 دولار ≈ {usdToEgpRate.toFixed(2)} ج.م
+          </span>
         </div>
       </div>
 

@@ -57,7 +57,10 @@ export default function CurrencySwitcher({ compact = false, showRate = true }: C
           العملة
         </span>
         {showRate && (
-          <span className="text-[10px] font-mono text-gray-400" title="سعر الصرف العالمي المباشر">
+          <span
+            className="text-[10px] font-mono text-gray-400"
+            title="سعر الصرف اليومي USDT Binance"
+          >
             {loading ? "جاري التحديث..." : `$1 = ${usdToEgpRate.toFixed(2)} ج.م`}
           </span>
         )}
