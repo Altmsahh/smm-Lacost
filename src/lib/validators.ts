@@ -135,7 +135,7 @@ export const orderSchema = z.object({
 export const vodafoneDepositSchema = z.object({
   amount: depositAmountSchema,
   phone: egyptPhoneSchema,
-  transactionRef: transactionRefSchema,
+  transferredAmount: depositAmountSchema,
   amountInUsd: z.number().positive().optional(),
 });
 

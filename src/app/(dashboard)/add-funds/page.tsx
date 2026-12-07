@@ -15,8 +15,16 @@ import {
   ExternalLink,
   MessageCircle,
   Clock,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { authService } from "@/services";
 import { useCurrency } from "@/providers";
 import { vodafoneDepositSchema } from "@/lib/validators";
@@ -42,10 +50,15 @@ export default function AddFundsPage() {
   const [paymentMethod, setPaymentMethod] = useState("vodafone");
   const [amount, setAmount] = useState<string>("100");
   const [phone, setPhone] = useState("");
-  const [transactionRef, setTransactionRef] = useState("");
+  const [transferredAmount, setTransferredAmount] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [alertModal, setAlertModal] = useState<{
+    title: string;
+    message: string;
+    variant: "mismatch" | "technical";
+  } | null>(null);
 
   // Copy states
   const [copiedNumber, setCopiedNumber] = useState(false);
@@ -96,6 +109,15 @@ export default function AddFundsPage() {
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
+  const sanitizeEgpInput = (raw: string): string => {
+    const cleaned = raw.replace(/[^0-9.]/g, "");
+    const parts = cleaned.split(".");
+    if (parts.length > 2) {
+      return `${parts[0]}.${parts.slice(1).join("")}`.slice(0, 9);
+    }
+    return cleaned.slice(0, 9);
+  };
+
   const numAmount = Number(amount) || 0;
   const estimatedUsd = convertToUsd(numAmount);
   // البونص: 5% إضافي إذا كان المبلغ 500 ج.م أو أكثر
@@ -105,10 +127,13 @@ export default function AddFundsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
+    setSuccessMsg(null);
+
     const validation = vodafoneDepositSchema.safeParse({
       amount,
       phone,
-      transactionRef,
+      transferredAmount,
       amountInUsd: totalUsdWithBonus,
     });
     if (!validation.success) {
@@ -116,9 +141,21 @@ export default function AddFundsPage() {
       return;
     }
 
+    const validAddedAmount = validation.data.amount;
+    const validTransferredAmount = validation.data.transferredAmount;
+
+    if (Math.abs(validAddedAmount - validTransferredAmount) > 0.001) {
+      const mismatchMsg = "المبلغ المحول مختلف عن المبلغ المضاف";
+      setError(mismatchMsg);
+      setAlertModal({
+        title: "تنبيه عدم تطابق المبلغ",
+        message: mismatchMsg,
+        variant: "mismatch",
+      });
+      return;
+    }
+
     setSubmitting(true);
-    setError(null);
-    setSuccessMsg(null);
 
     try {
       const res = await fetch("/api/payments/vodafone-cash", {
@@ -128,16 +165,34 @@ export default function AddFundsPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          amount: numAmount,
+          amount: validAddedAmount,
           phone: phone.trim(),
-          transactionRef: transactionRef.trim(),
+          transferredAmount: validTransferredAmount,
           amountInUsd: totalUsdWithBonus,
         }),
       });
 
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        setError(data.error || "فشل تسجيل الإيداع، يرجى مراجعة البيانات");
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        if (data?.code === "AMOUNT_MISMATCH") {
+          const mismatchMsg = "المبلغ المحول مختلف عن المبلغ المضاف";
+          setError(mismatchMsg);
+          setAlertModal({
+            title: "تنبيه عدم تطابق المبلغ",
+            message: mismatchMsg,
+            variant: "mismatch",
+          });
+        } else if (res.status >= 500 || !data) {
+          const techMsg = "انتظر 5 دقائق ثم حاول مرة أخرى";
+          setError(techMsg);
+          setAlertModal({
+            title: "مشكلة تقنية مؤقتة",
+            message: techMsg,
+            variant: "technical",
+          });
+        } else {
+          setError(data.error || "فشل تسجيل الإيداع، يرجى مراجعة البيانات");
+        }
         setSubmitting(false);
         return;
       }
@@ -146,7 +201,7 @@ export default function AddFundsPage() {
         `تم تسجيل عملية الإيداع بنجاح! تم إضافة $${totalUsdWithBonus.toFixed(2)} دولار إلى رصيدك.`
       );
       setPhone("");
-      setTransactionRef("");
+      setTransferredAmount("");
       if (user) {
         const updated = { ...user, balance: data.newBalance ?? user.balance + totalUsdWithBonus };
         setUser(updated);
@@ -154,7 +209,13 @@ export default function AddFundsPage() {
       }
       fetchHistory();
     } catch {
-      setError("حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة مرة أخرى.");
+      const techMsg = "انتظر 5 دقائق ثم حاول مرة أخرى";
+      setError(techMsg);
+      setAlertModal({
+        title: "مشكلة تقنية مؤقتة",
+        message: techMsg,
+        variant: "technical",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -286,7 +347,7 @@ export default function AddFundsPage() {
                     3
                   </span>
                   <span>
-                    احفظ <strong className="text-white">رقم العملية (المرجع)</strong> من رسالة التأكيد النصية SMS بعد التحويل.
+                    تأكد من <strong className="text-white">مبلغ الشحن المحول</strong> بالضبط من رقم محفظتك بعد إتمام التحويل.
                   </span>
                 </li>
                 <li className="flex items-start gap-2.5">
@@ -294,7 +355,7 @@ export default function AddFundsPage() {
                     4
                   </span>
                   <span>
-                    أدخل رقم هاتفك ورقم العملية في النموذج واضغط على <strong className="text-white">&quot;تأكيد الدفع&quot;</strong> ليتم إيداع الرصيد في حسابك فوراً.
+                    أدخل رقم محفظتك ومبلغ الشحن المحول في النموذج واضغط على <strong className="text-white">&quot;تأكيد الدفع وشحن الرصيد&quot;</strong> لمطابقة المبلغ وإضافة الرصيد فوراً.
                   </span>
                 </li>
               </ol>
@@ -484,26 +545,30 @@ export default function AddFundsPage() {
               />
             </div>
 
-            {/* Transaction Reference ID */}
+            {/* Transferred Charge Amount Input (Replaces Transaction Ref) */}
             <div>
               <label className="block text-xs font-semibold text-gray-300 mb-1.5">
-                رقم العملية المرجعي (كود الإشعار من الرسالة) *
+                إضافة مبلغ الشحن (المبلغ المحول من الرقم بالجنيه المصري) *
               </label>
-              <input
-                type="text"
-                value={transactionRef}
-                onChange={(e) => setTransactionRef(e.target.value.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40))}
-                placeholder="أدخل كود المرجع أو رقم العملية"
-                pattern="^[a-zA-Z0-9_-]{4,40}$"
-                minLength={4}
-                maxLength={40}
-                title="4 إلى 40 حرفاً إنجليزياً أو رقماً بدون مسافات"
-                dir="ltr"
-                required
-                className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm font-mono placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
-              />
+              <div className="relative">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={transferredAmount}
+                  onChange={(e) => setTransferredAmount(sanitizeEgpInput(e.target.value))}
+                  placeholder="أدخل نفس مبلغ الشحن المحول من الرقم"
+                  pattern="^(?:[1-9]\d{0,5})(?:\.\d{1,2})?$"
+                  maxLength={9}
+                  title="أدخل مبلغ الشحن الصحيح المطابق للمبلغ المراد شحنه"
+                  required
+                  className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm font-mono placeholder:text-gray-500 focus:outline-none focus:ring-1 focus:ring-[#00df82]"
+                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 font-bold">
+                  ج.م
+                </span>
+              </div>
               <p className="text-[11px] text-gray-500 mt-1">
-                تجد رقم العملية في رسالة التأكيد النصية المستلمة من شبكة فودافون بعد التحويل.
+                تتم مقارنة مبلغ الشحن المدخل هنا مع المبلغ المحول من الرقم للتحقق وإضافة الرصيد فوراً.
               </p>
             </div>
 
@@ -604,6 +669,48 @@ export default function AddFundsPage() {
           </div>
         )}
       </div>
+
+      {/* Alert Popup Dialog for Amount Mismatch / Technical Issue */}
+      <Dialog
+        open={Boolean(alertModal)}
+        onOpenChange={(open) => {
+          if (!open) setAlertModal(null);
+        }}
+      >
+        <DialogContent className="max-w-md bg-zinc-950 border-zinc-800 p-6 rounded-2xl text-white">
+          {alertModal && (
+            <>
+              <DialogHeader className="text-right sm:text-right">
+                <DialogTitle className="flex items-center gap-2.5 text-lg font-extrabold text-white">
+                  <div
+                    className={`size-9 rounded-xl flex items-center justify-center shrink-0 border ${
+                      alertModal.variant === "mismatch"
+                        ? "bg-red-950/70 border-red-800/70 text-red-400"
+                        : "bg-amber-950/70 border-amber-700/70 text-amber-400"
+                    }`}
+                  >
+                    <AlertTriangle className="size-5" />
+                  </div>
+                  <span>{alertModal.title}</span>
+                </DialogTitle>
+                <DialogDescription className="text-sm text-gray-200 pt-2 leading-relaxed font-semibold">
+                  {alertModal.message}
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="flex justify-end pt-3">
+                <Button
+                  type="button"
+                  onClick={() => setAlertModal(null)}
+                  className="bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold px-6 rounded-xl cursor-pointer"
+                >
+                  حسناً
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

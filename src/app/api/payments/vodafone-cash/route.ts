@@ -42,13 +42,23 @@ export async function POST(request: NextRequest) {
         {
           error:
             validation.error.issues[0]?.message ||
-            "بيانات الإيداع غير صالحة، يرجى مراجعة المبلغ ورقم المحفظة ورقم العملية",
+            "بيانات الإيداع غير صالحة، يرجى مراجعة المبلغ ورقم المحفظة ومبلغ الشحن المحول",
         },
         { status: 400 }
       );
     }
 
-    const { amount, phone, transactionRef, amountInUsd } = validation.data;
+    const { amount, phone, transferredAmount, amountInUsd } = validation.data;
+
+    if (Math.abs(amount - transferredAmount) > 0.001) {
+      return NextResponse.json(
+        {
+          code: "AMOUNT_MISMATCH",
+          error: "المبلغ المحول مختلف عن المبلغ المضاف",
+        },
+        { status: 400 }
+      );
+    }
 
     // Determine credited amount in USD
     const creditAmount = amountInUsd && typeof amountInUsd === "number" && amountInUsd > 0
@@ -68,7 +78,7 @@ export async function POST(request: NextRequest) {
           amount: creditAmount,
           balanceBefore: user.balance,
           balanceAfter: user.balance + creditAmount,
-          description: `إيداع فودافون كاش (${amount} ج.م = $${creditAmount} USD) — المحفظة: ${phone} — رقم العملية: ${transactionRef}`,
+          description: `إيداع فودافون كاش (${amount} ج.م = $${creditAmount} دولار) — المحفظة: ${phone} — المبلغ المحول: ${transferredAmount} ج.م`,
         },
       }),
     ]);
@@ -79,9 +89,9 @@ export async function POST(request: NextRequest) {
       newBalance: updatedUser.balance,
       transaction: {
         amountEgp: amount,
+        transferredAmountEgp: transferredAmount,
         amountUsd: creditAmount,
         phone,
-        transactionRef,
         balanceBefore: user.balance,
         balanceAfter: updatedUser.balance,
       },
@@ -89,7 +99,10 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error("Vodafone Cash API error:", error);
     return NextResponse.json(
-      { error: "حدث خطأ في الخادم أثناء معالجة الإيداع" },
+      {
+        code: "TECHNICAL_ERROR",
+        error: "انتظر 5 دقائق ثم حاول مرة أخرى",
+      },
       { status: 500 }
     );
   }
