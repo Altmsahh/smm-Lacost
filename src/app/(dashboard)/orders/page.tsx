@@ -71,7 +71,7 @@ export default function OrdersPage() {
   });
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+    <div className="w-full p-2 sm:p-4 lg:p-6 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold flex items-center gap-2.5 text-white">
@@ -149,7 +149,7 @@ export default function OrdersPage() {
               <tbody>
                 {filtered.map((order) => (
                   <tr key={order.id} className="border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-xs text-gray-500">#{order.id}</td>
+                    <td className="px-4 py-3.5 font-mono text-xs text-gray-500">{order.id}</td>
                     <td className="px-4 py-3.5 font-medium text-gray-200 max-w-[200px] truncate">
                       {order.serviceName}
                     </td>

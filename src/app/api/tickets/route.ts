@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `تم فتح التذكرة #${created.id} وإرسالها إلى الدعم الفني بنجاح`,
+      message: `تم فتح التذكرة ${created.id} وإرسالها إلى الدعم الفني بنجاح`,
       data: created,
     });
   } catch (error) {

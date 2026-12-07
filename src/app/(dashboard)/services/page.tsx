@@ -189,7 +189,7 @@ export default function ServicesPage() {
                         }`}
                       >
                         <td className="px-4 py-3.5 text-gray-500 font-mono text-xs">
-                          #{svc.id}
+                          {svc.id}
                         </td>
                         <td className="px-4 py-3.5 font-medium text-gray-200">{svc.name}</td>
                         <td className="px-4 py-3.5 text-center text-[#00df82] font-bold font-mono drop-shadow-[0_0_6px_rgba(0,223,130,0.3)]">
@@ -220,7 +220,7 @@ export default function ServicesPage() {
                         <tr className="bg-zinc-950/70 border-b border-zinc-800">
                           <td colSpan={6} className="px-6 py-3 text-xs text-gray-300">
                             <div className="p-3 rounded-xl bg-zinc-900/80 border border-zinc-800 whitespace-pre-line leading-relaxed">
-                              <span className="text-white font-semibold block mb-1">تفاصيل الخدمة #{svc.id}:</span>
+                              <span className="text-white font-semibold block mb-1">تفاصيل الخدمة {svc.id}:</span>
                               {svc.description}
                             </div>
                           </td>

@@ -294,7 +294,7 @@ export default function AdminServicesPage() {
       if (!res.ok || !json.success) {
         setFeedback({ type: "err", text: json.error || "Failed to update service" });
       } else {
-        setFeedback({ type: "ok", text: `Service #${serviceId} updated successfully` });
+        setFeedback({ type: "ok", text: `Service ${serviceId} updated successfully` });
         setServices((prev) =>
           prev.map((s) => (s.id === serviceId ? { ...s, ...json.data } : s))
         );
@@ -872,10 +872,10 @@ export default function AdminServicesPage() {
 
                       {/* 2. ID */}
                       <td className="p-3.5 font-mono font-bold text-[#00df82] whitespace-nowrap">
-                        <div>#{svc.id}</div>
+                        <div>{svc.id}</div>
                         {svc.providerServiceId && (
                           <div className="text-[10px] font-normal text-gray-400">
-                            Ext #{svc.providerServiceId}
+                            Ext {svc.providerServiceId}
                           </div>
                         )}
                       </td>

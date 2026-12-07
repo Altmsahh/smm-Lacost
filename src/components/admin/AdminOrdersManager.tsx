@@ -650,7 +650,7 @@ export default function AdminOrdersManager({
             <option value="all" className="bg-zinc-950 text-white">All Services</option>
             {serviceOptions.map((svc) => (
               <option key={svc.id} value={String(svc.id)} className="bg-zinc-950 text-white">
-                #{svc.id} - {svc.name}
+                {svc.id} - {svc.name}
               </option>
             ))}
           </select>
@@ -860,11 +860,11 @@ export default function AdminOrdersManager({
                       {/* 1. ID */}
                       <td className="p-3.5 whitespace-nowrap space-y-0.5">
                         <div className="font-mono font-bold text-[#00df82]">
-                          #{order.id}
+                          {order.id}
                         </div>
                         {order.providerOrderId && (
                           <div className="text-[10px] font-mono text-gray-400">
-                            Ext #{order.providerOrderId}
+                            Ext {order.providerOrderId}
                           </div>
                         )}
                       </td>
@@ -912,7 +912,7 @@ export default function AdminOrdersManager({
                       <td className="p-3.5 max-w-[220px] space-y-1">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-gray-300">
-                            #{order.serviceId}
+                            {order.serviceId}
                           </span>
                           {providerName && (
                             <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-[#00df82]/25 text-[10px] font-semibold text-[#00df82]">
@@ -1007,7 +1007,7 @@ export default function AdminOrdersManager({
           className="fixed z-50 w-56 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/90 text-xs"
         >
           <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-gray-500 border-b border-zinc-800/80 mb-1">
-            Order #{actionsMenu.order.id} Actions
+            Order {actionsMenu.order.id} Actions
           </div>
 
           <button
@@ -1137,37 +1137,37 @@ export default function AdminOrdersManager({
                   {activeDialog.mode === "details" && (
                     <>
                       <Eye className="size-5 text-[#00df82]" />
-                      <span>Order #{activeDialog.order.id} Details</span>
+                      <span>Order {activeDialog.order.id} Details</span>
                     </>
                   )}
                   {activeDialog.mode === "edit_link" && (
                     <>
                       <Link2 className="size-5 text-blue-400" />
-                      <span>Edit Link — Order #{activeDialog.order.id}</span>
+                      <span>Edit Link — Order {activeDialog.order.id}</span>
                     </>
                   )}
                   {activeDialog.mode === "set_start_count" && (
                     <>
                       <Play className="size-5 text-amber-400" />
-                      <span>Set Start Count — Order #{activeDialog.order.id}</span>
+                      <span>Set Start Count — Order {activeDialog.order.id}</span>
                     </>
                   )}
                   {activeDialog.mode === "set_partial" && (
                     <>
                       <PieChart className="size-5 text-orange-400" />
-                      <span>Set Partial — Order #{activeDialog.order.id}</span>
+                      <span>Set Partial — Order {activeDialog.order.id}</span>
                     </>
                   )}
                   {activeDialog.mode === "set_remains" && (
                     <>
                       <Gauge className="size-5 text-purple-400" />
-                      <span>Set Remains — Order #{activeDialog.order.id}</span>
+                      <span>Set Remains — Order {activeDialog.order.id}</span>
                     </>
                   )}
                   {activeDialog.mode === "cancel_refund" && (
                     <>
                       <XCircle className="size-5 text-red-400" />
-                      <span>Cancel & Refund — Order #{activeDialog.order.id}</span>
+                      <span>Cancel & Refund — Order {activeDialog.order.id}</span>
                     </>
                   )}
                 </DialogTitle>
@@ -1193,7 +1193,7 @@ export default function AdminOrdersManager({
                     <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
                       <span className="text-gray-500 block mb-0.5">Order ID</span>
                       <span className="font-mono font-bold text-[#00df82]">
-                        #{activeDialog.order.id}
+                        {activeDialog.order.id}
                       </span>
                     </div>
                     <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
@@ -1255,7 +1255,7 @@ export default function AdminOrdersManager({
 
                   <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800">
                     <span className="text-gray-500 block mb-0.5">
-                      Service (#{activeDialog.order.serviceId})
+                      Service ({activeDialog.order.serviceId})
                     </span>
                     <span className="font-semibold text-white">
                       {activeDialog.order.serviceName}
@@ -1291,7 +1291,7 @@ export default function AdminOrdersManager({
                       <p>
                         You are about to cancel order{" "}
                         <strong className="font-mono text-white">
-                          #{activeDialog.order.id}
+                          {activeDialog.order.id}
                         </strong>{" "}
                         for user{" "}
                         <strong className="text-white">

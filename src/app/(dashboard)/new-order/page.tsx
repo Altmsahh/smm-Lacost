@@ -485,7 +485,7 @@ export default function NewOrderPage() {
             <div className="flex justify-between items-center pb-2 border-b border-zinc-800">
               <span className="text-gray-400">رقم الخدمة:</span>
               <span className="font-mono font-bold text-white px-2.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-xs">
-                #{currentService.id}
+                {currentService.id}
               </span>
             </div>
             <div className="flex justify-between">
@@ -642,7 +642,7 @@ export default function NewOrderPage() {
                 <h4 className="text-lg font-bold text-white">تم إرسال طلبك بنجاح!</h4>
                 <p className="text-xs text-gray-400 mt-1">
                   رقم الطلب:{" "}
-                  <strong className="text-white font-mono">#{orderSuccessData.orderId}</strong>
+                  <strong className="text-white font-mono">{orderSuccessData.orderId}</strong>
                 </p>
               </div>
 
@@ -687,7 +687,7 @@ export default function NewOrderPage() {
                 <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800/80 space-y-1.5">
                   <span className="text-gray-400 block font-semibold">الخدمة المطلوبة:</span>
                   <p className="text-white font-bold text-sm leading-snug">
-                    <span className="font-mono text-gray-400">#{currentService?.id}</span>{" "}
+                    <span className="font-mono text-gray-400">{currentService?.id}</span>{" "}
                     {currentService?.name}
                   </p>
                 </div>

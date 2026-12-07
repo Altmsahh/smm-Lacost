@@ -299,7 +299,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `${type === "subscriptions" ? "Subscription" : "Service"} #${createdService.id} created successfully`,
+      message: `${type === "subscriptions" ? "Subscription" : "Service"} ${createdService.id} created successfully`,
       data: createdService,
     });
   } catch (error) {

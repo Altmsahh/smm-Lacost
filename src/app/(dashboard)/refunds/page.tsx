@@ -78,7 +78,7 @@ export default function RefundsPage() {
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs text-gray-500">
-                      #{order.id}
+                      {order.id}
                     </span>
                     <span
                       className={`px-2.5 py-0.5 rounded-lg text-xs font-medium border ${

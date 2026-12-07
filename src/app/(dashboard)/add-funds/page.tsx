@@ -645,7 +645,7 @@ export default function AddFundsPage() {
                 <tbody className="divide-y divide-zinc-800/60">
                   {history.map((tx) => (
                     <tr key={tx.id} className="hover:bg-zinc-800/30 transition-colors">
-                      <td className="px-4 py-3 font-mono text-xs text-gray-500">#{tx.id}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-gray-500">{tx.id}</td>
                       <td className="px-4 py-3 text-xs font-semibold text-gray-200">فودافون كاش</td>
                       <td className="px-4 py-3 font-mono font-bold text-[#00df82]">
                         +${tx.amount.toFixed(2)} دولار

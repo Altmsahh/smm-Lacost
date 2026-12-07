@@ -85,7 +85,7 @@ export default function UserTicketsPage() {
     const params = new URLSearchParams(window.location.search);
     const orderId = params.get("orderId")?.trim();
     if (orderId && /^[1-9]\d{0,8}$/.test(orderId)) {
-      setSubject(`مشكلة في الطلب #${orderId}`);
+      setSubject(`مشكلة في الطلب ${orderId}`);
     }
     loadTickets();
   }, []);
@@ -258,7 +258,7 @@ export default function UserTicketsPage() {
               onChange={(e) => setSubject(e.target.value)}
               maxLength={160}
               required
-              placeholder="مثال: مشكلة في الطلب #125 أو استفسار عن الرصيد..."
+              placeholder="مثال: مشكلة في الطلب 125 أو استفسار عن الرصيد..."
               className="w-full h-11 px-3.5 rounded-xl border border-zinc-700 bg-zinc-950 text-white text-sm placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
             />
           </div>
@@ -322,7 +322,7 @@ export default function UserTicketsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
                     <div>
                       <div className="font-bold text-white text-base flex items-center gap-2">
-                        <span className="font-mono text-[#00df82]">#{t.id}</span>
+                        <span className="font-mono text-[#00df82]">{t.id}</span>
                         <span>{t.subject}</span>
                       </div>
                       <div className="text-xs text-gray-400 font-mono mt-1">

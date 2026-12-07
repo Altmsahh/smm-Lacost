@@ -949,7 +949,7 @@ export default function ApiAndProvidersPage() {
                           className={`border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors ${i % 2 === 0 ? "bg-zinc-900/40" : "bg-transparent"
                             }`}
                         >
-                          <td className="px-4 py-3 font-mono text-xs text-gray-500">#{s.id}</td>
+                          <td className="px-4 py-3 font-mono text-xs text-gray-500">{s.id}</td>
                           <td className="px-4 py-3 text-xs font-semibold text-gray-300">{s.category}</td>
                           <td className="px-4 py-3 font-medium text-white max-w-xs truncate">{s.name}</td>
                           <td className="px-4 py-3 text-center font-mono text-gray-400">${s.originalRate.toFixed(4)}</td>

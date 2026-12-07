@@ -167,7 +167,7 @@ export async function POST(req: NextRequest) {
 
       return NextResponse.json({
         success: true,
-        message: `Ticket #${created.id} created for ${targetUser.username}`,
+        message: `Ticket ${created.id} created for ${targetUser.username}`,
         data: created,
       });
     }

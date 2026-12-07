@@ -66,7 +66,7 @@ export default function AdminUpdatesPage() {
                 >
                   <div className="min-w-0">
                     <div className="font-bold text-white truncate">
-                      Order #{o.id} — {o.serviceName}
+                      Order {o.id} — {o.serviceName}
                     </div>
                     <div className="text-gray-400">
                       User: {o.user?.username} • Qty: {o.quantity.toLocaleString()}

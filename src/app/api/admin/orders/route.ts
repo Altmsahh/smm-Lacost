@@ -347,8 +347,8 @@ export async function PATCH(req: NextRequest) {
             balanceAfter: existing.user.balance + refundAmount,
             description:
               status === "partial"
-                ? `Admin partial refund for order #${existing.id} (remains: ${effectiveRemains})`
-                : `Admin auto-refund for order #${existing.id} (${status})`,
+                ? `Admin partial refund for order ${existing.id} (remains: ${effectiveRemains})`
+                : `Admin auto-refund for order ${existing.id} (${status})`,
           },
         });
       }

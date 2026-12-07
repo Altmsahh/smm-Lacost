@@ -289,7 +289,7 @@ export default function AdminTicketsPage() {
       if (json.success && json.data) {
         setTickets((prev) => prev.map((t) => (t.id === ticketId ? json.data : t)));
         if (payload.body) setReplies((p) => ({ ...p, [ticketId]: "" }));
-        setFeedback({ type: "ok", text: json.message || `Ticket #${ticketId} updated` });
+        setFeedback({ type: "ok", text: json.message || `Ticket ${ticketId} updated` });
       } else {
         setFeedback({ type: "err", text: json.error || "Failed to update ticket" });
       }
@@ -623,7 +623,7 @@ export default function AdminTicketsPage() {
                         >
                           <div className="flex items-center gap-2">
                             <span className="font-mono text-xs font-bold text-[#00df82]">
-                              #{t.id}
+                              {t.id}
                             </span>
                             <span className="font-bold text-white group-hover:text-[#00df82] transition-colors truncate">
                               {t.subject}
@@ -701,7 +701,7 @@ export default function AdminTicketsPage() {
               <DialogHeader className="text-left sm:text-left border-b border-zinc-800 pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
                   <DialogTitle className="flex items-center gap-2 text-lg font-extrabold text-white">
-                    <span className="font-mono text-[#00df82]">#{activeTicket.id}</span>
+                    <span className="font-mono text-[#00df82]">{activeTicket.id}</span>
                     <span>{activeTicket.subject}</span>
                   </DialogTitle>
                   <div className="flex items-center gap-2">
@@ -872,7 +872,7 @@ export default function AdminTicketsPage() {
                 onChange={(e) => setNewSubject(e.target.value)}
                 maxLength={160}
                 required
-                placeholder="e.g. Order #1042 status update"
+                placeholder="e.g. Order 1042 status update"
                 className="w-full h-10 px-3 rounded-xl border border-zinc-700 bg-zinc-900 text-xs sm:text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
               />
             </div>
