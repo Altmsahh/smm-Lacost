@@ -1250,11 +1250,6 @@ export default function AdminOrdersManager({
                       {/* 2. User */}
                       <td className="w-px px-2.5 py-3 whitespace-nowrap">
                         <div className="font-bold text-white text-xs">{order.user?.username}</div>
-                        {order.ipAddress && (
-                          <div className="text-[10px] font-mono text-gray-500">
-                            {order.ipAddress}
-                          </div>
-                        )}
                       </td>
 
                       {/* 3. Link (Expanded wide column) */}
