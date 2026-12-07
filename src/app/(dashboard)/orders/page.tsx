@@ -231,6 +231,7 @@ export default function OrdersPage() {
                   <th className="text-right px-4 py-3.5 font-medium">رقم الطلب</th>
                   <th className="text-right px-4 py-3.5 font-medium">الخدمة</th>
                   <th className="text-right px-4 py-3.5 font-medium">الرابط</th>
+                  <th className="text-center px-4 py-3.5 font-medium whitespace-nowrap">عدد البداية</th>
                   <th className="text-center px-4 py-3.5 font-medium">الكمية المطلوبة</th>
                   <th className="text-center px-4 py-3.5 font-medium">المتبقي</th>
                   <th className="text-center px-4 py-3.5 font-medium">معدل الزيادة</th>
@@ -262,13 +263,11 @@ export default function OrdersPage() {
                           <span className="truncate">{order.link}</span>
                         </a>
                       </td>
+                      <td className="px-4 py-3.5 text-center font-mono text-gray-300 whitespace-nowrap">
+                        {(order.startCount ?? 0).toLocaleString()}
+                      </td>
                       <td className="px-4 py-3.5 text-center font-mono">
                         <div className="text-white font-bold">{order.quantity.toLocaleString()}</div>
-                        {typeof order.startCount === "number" && order.startCount > 0 && (
-                          <div className="text-[10px] text-gray-500">
-                            البداية: {order.startCount.toLocaleString()}
-                          </div>
-                        )}
                       </td>
                       <td className="px-4 py-3.5 text-center font-mono">
                         <span
