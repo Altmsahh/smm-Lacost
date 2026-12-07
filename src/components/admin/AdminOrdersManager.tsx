@@ -975,48 +975,63 @@ export default function AdminOrdersManager({
                     {selectedIds.length} Selected Order(s)
                   </div>
 
-                  {/* 1. Change Status Submenu */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBulkStatusSubmenuOpen((p) => !p);
+                  {/* 1. Change Status Side Flyout Submenu */}
+                  <div
+                    className="relative"
+                    onMouseEnter={() => {
+                      setBulkStatusSubmenuOpen(true);
                       setBulkCopySubmenuOpen(false);
                     }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left font-semibold"
+                    onMouseLeave={() => setBulkStatusSubmenuOpen(false)}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <SlidersHorizontal className="size-3.5 text-cyan-400" />
-                      <span>Change Status</span>
-                    </span>
-                    <ChevronRight
-                      className={`size-3.5 text-gray-400 transition-transform ${
-                        bulkStatusSubmenuOpen ? "rotate-90 text-[#00df82]" : ""
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBulkStatusSubmenuOpen((p) => !p);
+                        setBulkCopySubmenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition-colors cursor-pointer text-left font-semibold ${
+                        bulkStatusSubmenuOpen
+                          ? "bg-zinc-900 text-white"
+                          : "text-gray-200 hover:bg-zinc-900 hover:text-white"
                       }`}
-                    />
-                  </button>
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <SlidersHorizontal className="size-3.5 text-cyan-400" />
+                        <span>Change Status</span>
+                      </span>
+                      <ChevronRight
+                        className={`size-3.5 transition-colors ${
+                          bulkStatusSubmenuOpen ? "text-[#00df82]" : "text-gray-400"
+                        }`}
+                      />
+                    </button>
 
-                  {bulkStatusSubmenuOpen && (
-                    <div className="ml-4 pl-2 border-l border-zinc-800 my-1 space-y-0.5">
-                      {(
-                        [
-                          { key: "pending", label: "Pending" },
-                          { key: "in_progress", label: "In Progress" },
-                          { key: "completed", label: "Completed" },
-                          { key: "partial", label: "Partial" },
-                          { key: "processing", label: "Processing" },
-                        ] as Array<{ key: OrderStatus; label: string }>
-                      ).map((opt) => (
-                        <button
-                          key={opt.key}
-                          type="button"
-                          onClick={() => handleBulkApiAction("change_status", opt.key)}
-                          className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left font-medium"
-                        >
-                          {opt.label}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+                    {bulkStatusSubmenuOpen && (
+                      <div className="absolute left-full top-0 pl-1.5 z-50">
+                        <div className="w-44 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/90 space-y-0.5">
+                          {(
+                            [
+                              { key: "pending", label: "Pending" },
+                              { key: "in_progress", label: "In Progress" },
+                              { key: "completed", label: "Completed" },
+                              { key: "partial", label: "Partial" },
+                              { key: "processing", label: "Processing" },
+                            ] as Array<{ key: OrderStatus; label: string }>
+                          ).map((opt) => (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => handleBulkApiAction("change_status", opt.key)}
+                              className="w-full px-2.5 py-1.5 rounded-xl text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left font-medium"
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   {/* 2. Cancel and Refund */}
                   <button
@@ -1028,58 +1043,73 @@ export default function AdminOrdersManager({
                     <span>Cancel and Refund</span>
                   </button>
 
-                  {/* 3. Copy to Clipboard Submenu */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setBulkCopySubmenuOpen((p) => !p);
+                  {/* 3. Copy to Clipboard Side Flyout Submenu */}
+                  <div
+                    className="relative"
+                    onMouseEnter={() => {
+                      setBulkCopySubmenuOpen(true);
                       setBulkStatusSubmenuOpen(false);
                     }}
-                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left font-semibold"
+                    onMouseLeave={() => setBulkCopySubmenuOpen(false)}
                   >
-                    <span className="flex items-center gap-2.5">
-                      <Copy className="size-3.5 text-[#00df82]" />
-                      <span>Copy to Clipboard</span>
-                    </span>
-                    <ChevronRight
-                      className={`size-3.5 text-gray-400 transition-transform ${
-                        bulkCopySubmenuOpen ? "rotate-90 text-[#00df82]" : ""
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBulkCopySubmenuOpen((p) => !p);
+                        setBulkStatusSubmenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition-colors cursor-pointer text-left font-semibold ${
+                        bulkCopySubmenuOpen
+                          ? "bg-zinc-900 text-white"
+                          : "text-gray-200 hover:bg-zinc-900 hover:text-white"
                       }`}
-                    />
-                  </button>
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Copy className="size-3.5 text-[#00df82]" />
+                        <span>Copy to Clipboard</span>
+                      </span>
+                      <ChevronRight
+                        className={`size-3.5 transition-colors ${
+                          bulkCopySubmenuOpen ? "text-[#00df82]" : "text-gray-400"
+                        }`}
+                      />
+                    </button>
 
-                  {bulkCopySubmenuOpen && (
-                    <div className="ml-4 pl-2 border-l border-zinc-800 my-1 space-y-0.5">
-                      <button
-                        type="button"
-                        onClick={() => handleBulkCopy("ids")}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
-                      >
-                        Copy Order IDs
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleBulkCopy("links")}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
-                      >
-                        Copy Links
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleBulkCopy("external_ids")}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
-                      >
-                        Copy External IDs
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleBulkCopy("summary")}
-                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
-                      >
-                        Copy Full Summary
-                      </button>
-                    </div>
-                  )}
+                    {bulkCopySubmenuOpen && (
+                      <div className="absolute left-full top-0 pl-1.5 z-50">
+                        <div className="w-48 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/90 space-y-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleBulkCopy("ids")}
+                            className="w-full px-2.5 py-1.5 rounded-xl text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                          >
+                            Copy Order IDs
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleBulkCopy("links")}
+                            className="w-full px-2.5 py-1.5 rounded-xl text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                          >
+                            Copy Links
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleBulkCopy("external_ids")}
+                            className="w-full px-2.5 py-1.5 rounded-xl text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                          >
+                            Copy External IDs
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleBulkCopy("summary")}
+                            className="w-full px-2.5 py-1.5 rounded-xl text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                          >
+                            Copy Full Summary
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
 
                   <div className="my-1 border-t border-zinc-800/80" />
 
@@ -1404,50 +1434,62 @@ export default function AdminOrdersManager({
 
           <div className="my-1 border-t border-zinc-800/80" />
 
-          {/* Change Status Submenu */}
-          <button
-            type="button"
-            onClick={() => setStatusSubmenuOpen((prev) => !prev)}
-            className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left font-semibold"
+          {/* Change Status Side Flyout Submenu */}
+          <div
+            className="relative"
+            onMouseEnter={() => setStatusSubmenuOpen(true)}
+            onMouseLeave={() => setStatusSubmenuOpen(false)}
           >
-            <span className="flex items-center gap-2.5">
-              <SlidersHorizontal className="size-3.5 text-cyan-400" />
-              <span>Change Status</span>
-            </span>
-            <ChevronRight
-              className={`size-3.5 text-gray-400 transition-transform ${
-                statusSubmenuOpen ? "rotate-90 text-[#00df82]" : ""
+            <button
+              type="button"
+              onClick={() => setStatusSubmenuOpen((prev) => !prev)}
+              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl transition-colors cursor-pointer text-left font-semibold ${
+                statusSubmenuOpen
+                  ? "bg-zinc-900 text-white"
+                  : "text-gray-200 hover:bg-zinc-900 hover:text-white"
               }`}
-            />
-          </button>
+            >
+              <span className="flex items-center gap-2.5">
+                <SlidersHorizontal className="size-3.5 text-cyan-400" />
+                <span>Change Status</span>
+              </span>
+              <ChevronRight
+                className={`size-3.5 rotate-180 transition-colors ${
+                  statusSubmenuOpen ? "text-[#00df82]" : "text-gray-400"
+                }`}
+              />
+            </button>
 
-          {statusSubmenuOpen && (
-            <div className="ml-4 pl-2 border-l border-zinc-800 my-1 space-y-0.5">
-              {changeStatusChoices.map((choice) => {
-                const isCurrent = actionsMenu.order.status === choice.key;
-                return (
-                  <button
-                    key={choice.key}
-                    type="button"
-                    onClick={async () => {
-                      const targetId = actionsMenu.order.id;
-                      setActionsMenu(null);
-                      setStatusSubmenuOpen(false);
-                      await handleUpdateOrder(targetId, { status: choice.key });
-                    }}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer text-left ${
-                      isCurrent
-                        ? "bg-emerald-950/60 text-[#00df82] font-bold"
-                        : "text-gray-300 hover:bg-zinc-900 hover:text-white"
-                    }`}
-                  >
-                    <span>{choice.label}</span>
-                    {isCurrent && <CheckCircle2 className="size-3" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+            {statusSubmenuOpen && (
+              <div className="absolute right-full top-0 pr-1.5 z-50">
+                <div className="w-44 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/90 space-y-0.5">
+                  {changeStatusChoices.map((choice) => {
+                    const isCurrent = actionsMenu.order.status === choice.key;
+                    return (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        onClick={async () => {
+                          const targetId = actionsMenu.order.id;
+                          setActionsMenu(null);
+                          setStatusSubmenuOpen(false);
+                          await handleUpdateOrder(targetId, { status: choice.key });
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl transition-colors cursor-pointer text-left ${
+                          isCurrent
+                            ? "bg-emerald-950/60 text-[#00df82] font-bold"
+                            : "text-gray-300 hover:bg-zinc-900 hover:text-white"
+                        }`}
+                      >
+                        <span>{choice.label}</span>
+                        {isCurrent && <CheckCircle2 className="size-3" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {actionsMenu.order.status !== "cancelled" &&
             actionsMenu.order.status !== "refunded" && (
