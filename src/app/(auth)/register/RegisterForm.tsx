@@ -6,7 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
-import { User, Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
+import { User, Mail, Lock, Eye, EyeOff, Loader2, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { registerSchema, type RegisterFormData } from "@/lib/validators";
 
@@ -43,6 +43,7 @@ const RegisterForm = () => {
     defaultValues: {
       username: "",
       email: "",
+      whatsapp: "",
       password: "",
       confirmPassword: "",
     },
@@ -58,6 +59,7 @@ const RegisterForm = () => {
         body: JSON.stringify({
           username: data.username.trim(),
           email: data.email.trim(),
+          whatsapp: data.whatsapp?.replace(/[\s()-]/g, "").trim() || undefined,
           password: data.password,
           confirmPassword: data.confirmPassword,
         }),
@@ -149,6 +151,35 @@ const RegisterForm = () => {
         </div>
         {errors.email && (
           <p className="text-xs text-red-400 text-start">{errors.email.message}</p>
+        )}
+      </div>
+
+      {/* WhatsApp Field */}
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor="whatsapp" className="text-sm font-medium text-gray-300 text-start">
+          {tAuth("whatsapp")}
+        </label>
+        <div className="relative">
+          <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3.5 text-gray-500">
+            <Phone className="size-4" />
+          </div>
+          <input
+            id="whatsapp"
+            type="tel"
+            autoComplete="tel"
+            dir="ltr"
+            placeholder="01012345678"
+            disabled={isSubmitting}
+            {...register("whatsapp")}
+            className={`w-full rounded-xl border bg-zinc-900 py-2.5 ps-10 pe-3.5 text-sm text-white placeholder-gray-500 outline-none transition-colors focus:ring-2 focus:ring-gray-500/50 ${
+              errors.whatsapp
+                ? "border-red-500 focus:border-red-500"
+                : "border-zinc-800 hover:border-zinc-700 focus:border-zinc-500"
+            }`}
+          />
+        </div>
+        {errors.whatsapp && (
+          <p className="text-xs text-red-400 text-start">{errors.whatsapp.message}</p>
         )}
       </div>
 

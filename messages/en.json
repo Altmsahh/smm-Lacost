@@ -33,6 +33,7 @@
     "registerTitle": "Create Account",
     "registerSubtitle": "Get started with your SMM Panel",
     "email": "Email",
+    "whatsapp": "WhatsApp Number (Optional)",
     "password": "Password",
     "confirmPassword": "Confirm Password",
     "username": "Username",

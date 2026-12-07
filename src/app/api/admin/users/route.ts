@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
             OR: [
               { username: { contains: query, mode: "insensitive" } },
               { email: { contains: query, mode: "insensitive" } },
+              { whatsapp: { contains: query, mode: "insensitive" } },
             ],
           }
         : undefined,
@@ -27,6 +28,7 @@ export async function GET(req: NextRequest) {
         id: true,
         username: true,
         email: true,
+        whatsapp: true,
         balance: true,
         role: true,
         status: true,
@@ -40,7 +42,40 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, data: users });
+    const missingWhatsappUserIds = users
+      .filter((u) => !u.whatsapp)
+      .map((u) => u.id);
+
+    const fallbackWhatsappByUserId = new Map<string, string>();
+    if (missingWhatsappUserIds.length > 0) {
+      const walletTxs = await prisma.transaction.findMany({
+        where: {
+          userId: { in: missingWhatsappUserIds },
+          type: "deposit",
+          description: { contains: "المحفظة:" },
+        },
+        orderBy: { createdAt: "desc" },
+        select: {
+          userId: true,
+          description: true,
+        },
+      });
+
+      for (const tx of walletTxs) {
+        if (fallbackWhatsappByUserId.has(tx.userId)) continue;
+        const match = tx.description.match(/المحفظة:\s*(01[0125][0-9]{8})/);
+        if (match?.[1]) {
+          fallbackWhatsappByUserId.set(tx.userId, match[1]);
+        }
+      }
+    }
+
+    const enrichedUsers = users.map((u) => ({
+      ...u,
+      whatsapp: u.whatsapp || fallbackWhatsappByUserId.get(u.id) || null,
+    }));
+
+    return NextResponse.json({ success: true, data: enrichedUsers });
   } catch (error) {
     console.error("GET /api/admin/users error:", error);
     return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 });
@@ -63,7 +98,13 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { userId, balance, addBalance, status, role } = validation.data;
+    const { userId, balance, addBalance, status, role, whatsapp } = validation.data;
+    const normalizedWhatsapp =
+      whatsapp === undefined
+        ? undefined
+        : whatsapp && whatsapp.trim()
+          ? whatsapp.replace(/[\s()-]/g, "").trim()
+          : null;
 
     const existing = await prisma.user.findUnique({ where: { id: userId } });
     if (!existing) {
@@ -91,11 +132,13 @@ export async function PATCH(req: NextRequest) {
           ...(nextBalance !== existing.balance ? { balance: nextBalance } : {}),
           ...(status ? { status } : {}),
           ...(role ? { role } : {}),
+          ...(normalizedWhatsapp !== undefined ? { whatsapp: normalizedWhatsapp } : {}),
         },
         select: {
           id: true,
           username: true,
           email: true,
+          whatsapp: true,
           balance: true,
           role: true,
           status: true,

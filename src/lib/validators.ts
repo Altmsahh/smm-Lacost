@@ -15,6 +15,8 @@ export const REGEX = {
   POSITIVE_INT: /^[1-9]\d{0,8}$/,
   /** Egyptian mobile wallet phone number: 11 digits starting with 010, 011, 012, or 015 */
   EGYPT_PHONE: /^01[0125][0-9]{8}$/,
+  /** WhatsApp phone number (8-15 digits with optional leading +) */
+  WHATSAPP_PHONE: /^\+?[0-9]{8,15}$/,
   /** Vodafone Cash / transfer reference code (4-40 alphanumeric, _, -) */
   TRANSACTION_REF: /^[a-zA-Z0-9_-]{4,40}$/,
   /** Monetary amount (digits with optional up to 2 decimals) */
@@ -187,6 +189,14 @@ export const registerSchema = z
   .object({
     username: usernameSchema,
     email: emailSchema,
+    whatsapp: z
+      .string()
+      .trim()
+      .optional()
+      .refine(
+        (v) => !v || REGEX.WHATSAPP_PHONE.test(v.replace(/[\s()-]/g, "")),
+        "رقم الواتساب غير صحيح (أدخل من 8 إلى 15 رقماً، مثال: 01012345678)"
+      ),
     password: passwordSchema,
     confirmPassword: z.string().optional(),
   })
@@ -228,6 +238,19 @@ export const adminUserUpdateSchema = z.object({
   addBalance: z.number().min(-100000).max(100000).optional(),
   status: z.enum(["active", "suspended", "banned"]).optional(),
   role: z.enum(["user", "admin"]).optional(),
+  whatsapp: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .refine(
+      (v) =>
+        v === undefined ||
+        v === null ||
+        v === "" ||
+        REGEX.WHATSAPP_PHONE.test(v.replace(/[\s()-]/g, "")),
+      "Invalid WhatsApp number (must be 8-15 digits with optional +)"
+    ),
 });
 
 export const SERVICE_TYPES = [

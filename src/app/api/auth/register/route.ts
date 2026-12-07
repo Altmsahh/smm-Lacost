@@ -33,6 +33,7 @@ async function createUserWithRetry(data: any, retries = 2) {
         id: true,
         username: true,
         email: true,
+        whatsapp: true,
         balance: true,
         status: true,
         createdAt: true,
@@ -63,9 +64,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const { username, email, password } = validation.data;
+    const { username, email, whatsapp, password } = validation.data;
     const cleanUsername = username.toLowerCase().trim();
     const cleanEmail = email.toLowerCase().trim();
+    const cleanWhatsapp = whatsapp ? whatsapp.replace(/[\s()-]/g, "").trim() : null;
 
     // Check if email or username already taken with auto-retry
     const existingUser = await findExistingUserWithRetry(cleanEmail, cleanUsername);
@@ -90,6 +92,7 @@ export async function POST(req: Request) {
     const newUser = await createUserWithRetry({
       username: cleanUsername,
       email: cleanEmail,
+      whatsapp: cleanWhatsapp || null,
       password: hashedPassword,
       balance: 0.0,
       role: "user",
