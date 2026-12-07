@@ -209,6 +209,19 @@ export const adminOrderUpdateSchema = z.object({
   remains: z.number().int().min(0).max(100000000).optional(),
 });
 
+export const adminOrderBulkSchema = z.object({
+  orderIds: z.array(z.number().int().positive()).min(1).max(500),
+  bulkAction: z.enum([
+    "change_status",
+    "cancel_refund",
+    "request_refill",
+    "request_cancel",
+  ]),
+  status: z
+    .enum(["pending", "processing", "in_progress", "completed", "partial", "cancelled", "refunded"])
+    .optional(),
+});
+
 export const adminUserUpdateSchema = z.object({
   userId: z.string().min(1),
   balance: z.number().min(0).max(1000000).optional(),

@@ -207,4 +207,36 @@ export class SMMProviderClient {
 
     return response.data;
   }
+
+  async requestRefill(orderId: number | string): Promise<{ refill?: number | string; error?: string }> {
+    const params = this.buildParams("refill", { order: orderId });
+    const formData = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
+
+    const response = await axios.post(this.url, formData, {
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
+      },
+      timeout: 15000,
+    });
+
+    return response.data;
+  }
+
+  async requestCancel(orderId: number | string): Promise<{ cancel?: number | string | boolean; error?: string }> {
+    const params = this.buildParams("cancel", { orders: String(orderId) });
+    const formData = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
+
+    const response = await axios.post(this.url, formData, {
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
+      },
+      timeout: 15000,
+    });
+
+    return response.data;
+  }
 }

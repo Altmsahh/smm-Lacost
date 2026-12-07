@@ -24,6 +24,8 @@ import {
   PieChart,
   Gauge,
   MoreVertical,
+  Copy,
+  Ban,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -214,6 +216,12 @@ export default function AdminOrdersManager({
   const [dialogInput, setDialogInput] = useState<string>("");
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
+  const [bulkStatusSubmenuOpen, setBulkStatusSubmenuOpen] = useState(false);
+  const [bulkCopySubmenuOpen, setBulkCopySubmenuOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const bulkMenuRef = useRef<HTMLDivElement>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const sanitizeDecimalInput = (raw: string): string => {
@@ -255,6 +263,9 @@ export default function AdminOrdersManager({
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setOrders(json.data);
+        setSelectedIds((prev) =>
+          prev.filter((id) => json.data.some((o: AdminOrder) => o.id === id))
+        );
         if (json.counts && typeof json.counts === "object") {
           setStatusCounts(json.counts);
         }
@@ -328,6 +339,122 @@ export default function AdminOrdersManager({
       window.removeEventListener("scroll", handleEscOrScroll, true);
     };
   }, [actionsMenu]);
+
+  useEffect(() => {
+    if (!bulkMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (bulkMenuRef.current && !bulkMenuRef.current.contains(e.target as Node)) {
+        setBulkMenuOpen(false);
+        setBulkStatusSubmenuOpen(false);
+        setBulkCopySubmenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setBulkMenuOpen(false);
+        setBulkStatusSubmenuOpen(false);
+        setBulkCopySubmenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [bulkMenuOpen]);
+
+  const allVisibleSelected =
+    orders.length > 0 && orders.every((o) => selectedIds.includes(o.id));
+
+  const toggleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(orders.map((o) => o.id));
+    }
+  };
+
+  const toggleSelectOne = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const selectedOrdersList = orders.filter((o) => selectedIds.includes(o.id));
+
+  const handleBulkApiAction = async (
+    bulkAction: "change_status" | "cancel_refund" | "request_refill" | "request_cancel",
+    targetStatus?: OrderStatus
+  ) => {
+    if (selectedIds.length === 0) return;
+    setBulkMenuOpen(false);
+    setBulkStatusSubmenuOpen(false);
+    setBulkCopySubmenuOpen(false);
+    setBulkBusy(true);
+    setFeedback(null);
+
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderIds: selectedIds,
+          bulkAction,
+          ...(targetStatus ? { status: targetStatus } : {}),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFeedback({ type: "err", text: json.error || "Bulk action failed" });
+      } else {
+        setFeedback({ type: "ok", text: json.message || "Bulk action completed" });
+        setSelectedIds([]);
+        await loadOrders();
+      }
+    } catch {
+      setFeedback({ type: "err", text: "Server connection error" });
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const handleBulkCopy = async (copyType: "ids" | "links" | "external_ids" | "summary") => {
+    if (selectedOrdersList.length === 0) return;
+    let text = "";
+    if (copyType === "ids") {
+      text = selectedOrdersList.map((o) => o.id).join(", ");
+    } else if (copyType === "links") {
+      text = selectedOrdersList.map((o) => o.link).join("\n");
+    } else if (copyType === "external_ids") {
+      const extIds = selectedOrdersList
+        .map((o) => o.providerOrderId)
+        .filter(Boolean);
+      text = extIds.length > 0 ? extIds.join(", ") : "No external IDs on selected orders";
+    } else {
+      text = selectedOrdersList
+        .map(
+          (o) =>
+            `${o.id} | ${o.user?.username} | ${o.serviceName} | ${o.link} | Qty: ${o.quantity} | ${o.status}`
+        )
+        .join("\n");
+    }
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setFeedback({
+        type: "ok",
+        text: `Copied ${selectedOrdersList.length} selected order(s) to clipboard`,
+      });
+    } catch {
+      setFeedback({ type: "err", text: "Could not access clipboard" });
+    } finally {
+      setBulkMenuOpen(false);
+      setBulkStatusSubmenuOpen(false);
+      setBulkCopySubmenuOpen(false);
+    }
+  };
 
   const openActionsDropdown = (
     e: React.MouseEvent<HTMLButtonElement>,
@@ -814,12 +941,198 @@ export default function AdminOrdersManager({
         )}
       </nav>
 
+      {/* Bulk Selection Actions Bar */}
+      {selectedIds.length > 0 && (
+        <div className="rounded-2xl border border-[#00df82]/40 bg-emerald-950/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-lg">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="px-2.5 py-1 rounded-lg bg-[#00df82]/15 border border-[#00df82]/40 text-[#00df82] text-xs font-extrabold font-mono">
+              {selectedIds.length} selected
+            </span>
+
+            {/* Bulk Actions Dropdown Menu */}
+            <div ref={bulkMenuRef} className="relative">
+              <button
+                type="button"
+                disabled={bulkBusy}
+                aria-expanded={bulkMenuOpen}
+                onClick={() => {
+                  setBulkMenuOpen((prev) => !prev);
+                  setBulkStatusSubmenuOpen(false);
+                  setBulkCopySubmenuOpen(false);
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-[#00df82] hover:bg-[#10e57a] text-black text-xs font-extrabold transition-all shadow-md shadow-[#00df82]/20 cursor-pointer disabled:opacity-50"
+              >
+                <MoreVertical className="size-3.5" />
+                <span>{bulkBusy ? "Applying..." : "Bulk Actions"}</span>
+                <ChevronDown
+                  className={`size-3.5 transition-transform ${bulkMenuOpen ? "rotate-180" : ""}`}
+                />
+              </button>
+
+              {bulkMenuOpen && (
+                <div className="absolute left-0 top-full mt-2 z-50 w-64 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl shadow-black/90 text-xs space-y-0.5">
+                  <div className="px-2.5 py-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-gray-500 border-b border-zinc-800/80 mb-1">
+                    {selectedIds.length} Selected Order(s)
+                  </div>
+
+                  {/* 1. Change Status Submenu */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkStatusSubmenuOpen((p) => !p);
+                      setBulkCopySubmenuOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left font-semibold"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <SlidersHorizontal className="size-3.5 text-cyan-400" />
+                      <span>Change Status</span>
+                    </span>
+                    <ChevronRight
+                      className={`size-3.5 text-gray-400 transition-transform ${
+                        bulkStatusSubmenuOpen ? "rotate-90 text-[#00df82]" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {bulkStatusSubmenuOpen && (
+                    <div className="ml-4 pl-2 border-l border-zinc-800 my-1 space-y-0.5">
+                      {(
+                        [
+                          { key: "pending", label: "Pending" },
+                          { key: "in_progress", label: "In Progress" },
+                          { key: "completed", label: "Completed" },
+                          { key: "partial", label: "Partial" },
+                          { key: "processing", label: "Processing" },
+                        ] as Array<{ key: OrderStatus; label: string }>
+                      ).map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => handleBulkApiAction("change_status", opt.key)}
+                          className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left font-medium"
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* 2. Cancel and Refund */}
+                  <button
+                    type="button"
+                    onClick={() => handleBulkApiAction("cancel_refund")}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-colors cursor-pointer text-left font-semibold"
+                  >
+                    <XCircle className="size-3.5 shrink-0" />
+                    <span>Cancel and Refund</span>
+                  </button>
+
+                  {/* 3. Copy to Clipboard Submenu */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkCopySubmenuOpen((p) => !p);
+                      setBulkStatusSubmenuOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left font-semibold"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Copy className="size-3.5 text-[#00df82]" />
+                      <span>Copy to Clipboard</span>
+                    </span>
+                    <ChevronRight
+                      className={`size-3.5 text-gray-400 transition-transform ${
+                        bulkCopySubmenuOpen ? "rotate-90 text-[#00df82]" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {bulkCopySubmenuOpen && (
+                    <div className="ml-4 pl-2 border-l border-zinc-800 my-1 space-y-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleBulkCopy("ids")}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                      >
+                        Copy Order IDs
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBulkCopy("links")}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                      >
+                        Copy Links
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBulkCopy("external_ids")}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                      >
+                        Copy External IDs
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBulkCopy("summary")}
+                        className="w-full px-2.5 py-1.5 rounded-lg text-gray-300 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+                      >
+                        Copy Full Summary
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="my-1 border-t border-zinc-800/80" />
+
+                  {/* 4. Request Refill */}
+                  <button
+                    type="button"
+                    onClick={() => handleBulkApiAction("request_refill")}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-blue-300 hover:bg-zinc-900 hover:text-blue-200 transition-colors cursor-pointer text-left font-semibold"
+                  >
+                    <RotateCcw className="size-3.5 shrink-0" />
+                    <span>Request Refill</span>
+                  </button>
+
+                  {/* 5. Request Canceled */}
+                  <button
+                    type="button"
+                    onClick={() => handleBulkApiAction("request_cancel")}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-orange-300 hover:bg-zinc-900 hover:text-orange-200 transition-colors cursor-pointer text-left font-semibold"
+                  >
+                    <Ban className="size-3.5 shrink-0" />
+                    <span>Request Canceled</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSelectedIds([])}
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-gray-300 hover:text-white cursor-pointer"
+          >
+            <X className="size-3" />
+            <span>Clear</span>
+          </button>
+        </div>
+      )}
+
       {/* Orders Table */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
               <tr>
+                <th className="w-px px-2.5 py-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all orders"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAll}
+                    className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                  />
+                </th>
                 <th className="w-px px-2.5 py-3 whitespace-nowrap">ID</th>
                 <th className="w-px px-2.5 py-3 whitespace-nowrap">User</th>
                 <th className="min-w-[240px] w-[30%] px-3.5 py-3 whitespace-nowrap">Link</th>
@@ -836,14 +1149,14 @@ export default function AdminOrdersManager({
             <tbody className="divide-y divide-zinc-800/70">
               {loading ? (
                 <tr>
-                  <td colSpan={11} className="p-10 text-center text-gray-400">
+                  <td colSpan={12} className="p-10 text-center text-gray-400">
                     <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
                     Loading orders...
                   </td>
                 </tr>
               ) : orders.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="p-10 text-center text-gray-500">
+                  <td colSpan={12} className="p-10 text-center text-gray-500">
                     No matching orders found.
                   </td>
                 </tr>
@@ -857,9 +1170,26 @@ export default function AdminOrdersManager({
                     order.providerOrderId ||
                     (order.service?.providerId ? String(order.service.providerId) : null);
                   const menuOpenForRow = actionsMenu?.order.id === order.id;
+                  const isChecked = selectedIds.includes(order.id);
 
                   return (
-                    <tr key={order.id} className="hover:bg-zinc-900/40 transition-colors">
+                    <tr
+                      key={order.id}
+                      className={`transition-colors ${
+                        isChecked ? "bg-emerald-950/20" : "hover:bg-zinc-900/40"
+                      }`}
+                    >
+                      {/* 0. Checkbox */}
+                      <td className="w-px px-2.5 py-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select order ${order.id}`}
+                          checked={isChecked}
+                          onChange={() => toggleSelectOne(order.id)}
+                          className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                        />
+                      </td>
+
                       {/* 1. ID */}
                       <td className="w-px px-2.5 py-3 whitespace-nowrap space-y-0.5">
                         <div className="font-mono font-bold text-[#00df82] text-xs">

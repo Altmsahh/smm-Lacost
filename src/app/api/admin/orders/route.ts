@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
-import { adminOrderUpdateSchema, sanitizeSearchInput } from "@/lib/validators";
+import {
+  adminOrderBulkSchema,
+  adminOrderUpdateSchema,
+  sanitizeSearchInput,
+} from "@/lib/validators";
+import { SMMProviderClient } from "@/lib/provider-api";
 
 const VALID_STATUSES = [
   "pending",
@@ -272,6 +277,178 @@ export async function PATCH(req: NextRequest) {
     }
 
     const body = await req.json();
+
+    if (Array.isArray(body?.orderIds)) {
+      const bulkValidation = adminOrderBulkSchema.safeParse(body);
+      if (!bulkValidation.success) {
+        return NextResponse.json(
+          { error: bulkValidation.error.issues[0]?.message || "Invalid bulk orders payload" },
+          { status: 400 }
+        );
+      }
+
+      const { orderIds, bulkAction, status: targetStatus } = bulkValidation.data;
+      if (bulkAction === "change_status" && !targetStatus) {
+        return NextResponse.json(
+          { error: "Target status is required for bulk status change" },
+          { status: 400 }
+        );
+      }
+
+      const selectedOrders = await prisma.order.findMany({
+        where: { id: { in: orderIds } },
+        include: {
+          user: true,
+          service: {
+            include: {
+              provider: true,
+            },
+          },
+        },
+      });
+
+      if (selectedOrders.length === 0) {
+        return NextResponse.json({ error: "No matching orders found" }, { status: 404 });
+      }
+
+      let forwardedProviderCount = 0;
+      if (bulkAction === "request_refill" || bulkAction === "request_cancel") {
+        for (const ord of selectedOrders) {
+          if (ord.providerOrderId && ord.service?.provider) {
+            try {
+              const client = new SMMProviderClient(
+                ord.service.provider.url,
+                ord.service.provider.apiKey,
+                ord.service.provider.username || undefined
+              );
+              if (bulkAction === "request_refill") {
+                await client.requestRefill(ord.providerOrderId);
+              } else {
+                await client.requestCancel(ord.providerOrderId);
+              }
+              forwardedProviderCount += 1;
+            } catch (provErr) {
+              console.error(`Bulk ${bulkAction} provider error for order ${ord.id}:`, provErr);
+            }
+          }
+        }
+      }
+
+      let updatedCount = 0;
+      let totalRefunded = 0;
+
+      if (bulkAction === "change_status" && targetStatus) {
+        await prisma.$transaction(async (tx) => {
+          for (const ord of selectedOrders) {
+            const shouldRefund =
+              (targetStatus === "cancelled" || targetStatus === "refunded") &&
+              ord.status !== "cancelled" &&
+              ord.status !== "refunded" &&
+              ord.charge > 0;
+
+            await tx.order.update({
+              where: { id: ord.id },
+              data: {
+                status: targetStatus,
+                ...(targetStatus === "completed" ? { remains: 0 } : {}),
+              },
+            });
+
+            if (shouldRefund) {
+              await tx.user.update({
+                where: { id: ord.userId },
+                data: { balance: { increment: ord.charge } },
+              });
+              await tx.transaction.create({
+                data: {
+                  userId: ord.userId,
+                  type: "refund",
+                  amount: ord.charge,
+                  balanceBefore: ord.user.balance,
+                  balanceAfter: ord.user.balance + ord.charge,
+                  description: `Admin bulk status refund for order ${ord.id} (${targetStatus})`,
+                },
+              });
+              totalRefunded += ord.charge;
+            }
+            updatedCount += 1;
+          }
+        });
+
+        return NextResponse.json({
+          success: true,
+          message:
+            totalRefunded > 0
+              ? `${updatedCount} order(s) updated to ${targetStatus} and $${totalRefunded.toFixed(4)} refunded`
+              : `${updatedCount} order(s) updated to ${targetStatus}`,
+        });
+      }
+
+      if (bulkAction === "cancel_refund" || bulkAction === "request_cancel") {
+        await prisma.$transaction(async (tx) => {
+          for (const ord of selectedOrders) {
+            if (ord.status === "cancelled" || ord.status === "refunded") {
+              continue;
+            }
+            await tx.order.update({
+              where: { id: ord.id },
+              data: { status: "cancelled" },
+            });
+            if (ord.charge > 0) {
+              await tx.user.update({
+                where: { id: ord.userId },
+                data: { balance: { increment: ord.charge } },
+              });
+              await tx.transaction.create({
+                data: {
+                  userId: ord.userId,
+                  type: "refund",
+                  amount: ord.charge,
+                  balanceBefore: ord.user.balance,
+                  balanceAfter: ord.user.balance + ord.charge,
+                  description:
+                    bulkAction === "request_cancel"
+                      ? `Admin cancel request refund for order ${ord.id}`
+                      : `Admin bulk cancel & refund for order ${ord.id}`,
+                },
+              });
+              totalRefunded += ord.charge;
+            }
+            updatedCount += 1;
+          }
+        });
+
+        const msg =
+          bulkAction === "request_cancel"
+            ? `Cancel requested for ${selectedOrders.length} order(s) (${forwardedProviderCount} forwarded to provider, ${updatedCount} cancelled & $${totalRefunded.toFixed(4)} refunded)`
+            : `${updatedCount} order(s) cancelled and $${totalRefunded.toFixed(4)} refunded`;
+
+        return NextResponse.json({
+          success: true,
+          message: msg,
+        });
+      }
+
+      if (bulkAction === "request_refill") {
+        await prisma.order.updateMany({
+          where: {
+            id: { in: selectedOrders.map((o) => o.id) },
+            status: { in: ["completed", "partial"] },
+          },
+          data: { status: "in_progress" },
+        });
+
+        return NextResponse.json({
+          success: true,
+          message: `Refill requested for ${selectedOrders.length} order(s)${
+            forwardedProviderCount > 0
+              ? ` (${forwardedProviderCount} sent to provider API)`
+              : ""
+          }`,
+        });
+      }
+    }
+
     const validation = adminOrderUpdateSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
