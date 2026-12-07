@@ -221,6 +221,7 @@ export default function AdminOrdersManager({
   const [bulkStatusSubmenuOpen, setBulkStatusSubmenuOpen] = useState(false);
   const [bulkCopySubmenuOpen, setBulkCopySubmenuOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [copiedSingleId, setCopiedSingleId] = useState<number | null>(null);
   const bulkMenuRef = useRef<HTMLDivElement>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -453,6 +454,18 @@ export default function AdminOrdersManager({
       setBulkMenuOpen(false);
       setBulkStatusSubmenuOpen(false);
       setBulkCopySubmenuOpen(false);
+    }
+  };
+
+  const handleCopySingleOrderId = async (orderId: number) => {
+    try {
+      await navigator.clipboard.writeText(String(orderId));
+      setCopiedSingleId(orderId);
+      setTimeout(() => {
+        setCopiedSingleId((prev) => (prev === orderId ? null : prev));
+      }, 1800);
+    } catch {
+      setFeedback({ type: "err", text: "Could not access clipboard" });
     }
   };
 
@@ -1156,8 +1169,179 @@ export default function AdminOrdersManager({
         </div>
       )}
 
-      {/* Orders Table */}
-      <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
+      {/* Mobile Phone Cards View */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-8 text-center text-gray-400 text-sm">
+            <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
+            Loading orders...
+          </div>
+        ) : orders.length === 0 ? (
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/90 p-8 text-center text-gray-500 text-sm">
+            No matching orders found.
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-zinc-800 bg-zinc-950/90">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="Select all orders"
+                  checked={allVisibleSelected}
+                  onChange={toggleSelectAll}
+                  className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                />
+                <span>Select All ({orders.length})</span>
+              </label>
+              <span className="text-[11px] text-gray-400">Tap ID to copy</span>
+            </div>
+
+            {orders.map((order) => {
+              const cfg = statusLabels[order.status] || statusLabels.pending;
+              const busy = updatingId === order.id;
+              const providerName = order.service?.provider?.name;
+              const isAutoMode = Boolean(order.providerOrderId || order.service?.providerId);
+              const providerDisplayId =
+                order.providerOrderId ||
+                (order.service?.providerId ? String(order.service.providerId) : null);
+              const menuOpenForRow = actionsMenu?.order.id === order.id;
+              const isChecked = selectedIds.includes(order.id);
+              const isCopied = copiedSingleId === order.id;
+
+              return (
+                <div
+                  key={order.id}
+                  className={`rounded-2xl border p-4 space-y-3 shadow-lg transition-colors ${
+                    isChecked
+                      ? "border-[#00df82]/50 bg-emerald-950/20"
+                      : "border-zinc-800 bg-zinc-950/90"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select order ${order.id}`}
+                        checked={isChecked}
+                        onChange={() => toggleSelectOne(order.id)}
+                        className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCopySingleOrderId(order.id)}
+                        title="Tap to copy Order ID"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono text-xs font-extrabold transition-all cursor-pointer active:scale-95 ${
+                          isCopied
+                            ? "bg-[#00df82] text-black border-[#00df82] shadow-md shadow-[#00df82]/25"
+                            : "bg-zinc-900 hover:bg-zinc-800 text-[#00df82] border-[#00df82]/40"
+                        }`}
+                      >
+                        <span>{order.id}</span>
+                        {isCopied ? (
+                          <>
+                            <CheckCircle2 className="size-3.5" />
+                            <span className="font-sans text-[11px]">Copied</span>
+                          </>
+                        ) : (
+                          <Copy className="size-3.5 opacity-85" />
+                        )}
+                      </button>
+                      {providerDisplayId && (
+                        <span className="text-[11px] font-mono text-gray-400">
+                          {providerDisplayId}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${cfg.badge}`}
+                      >
+                        {cfg.label}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={(e) => openActionsDropdown(e, order)}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
+                          menuOpenForRow
+                            ? "bg-[#00df82] text-black border-[#00df82]"
+                            : "bg-zinc-900 border-zinc-700 text-gray-200 hover:bg-zinc-800"
+                        }`}
+                      >
+                        <MoreVertical className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-white">{order.user?.username}</span>
+                    <span className="text-[11px] font-mono text-gray-400">
+                      {isAutoMode ? "Auto" : "Manual"}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-start gap-1.5">
+                      <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-gray-300 shrink-0">
+                        {order.serviceId}
+                      </span>
+                      <span className="text-xs font-semibold text-gray-200 leading-snug">
+                        {order.serviceName}
+                      </span>
+                    </div>
+                    {providerName && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-950/40 border border-[#00df82]/25 text-[10px] font-semibold text-[#00df82]">
+                        <Server className="size-2.5" />
+                        {providerName}
+                      </span>
+                    )}
+                    <a
+                      href={order.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-xs font-mono text-[#00df82]/90 hover:text-[#00df82] truncate"
+                    >
+                      <ExternalLink className="size-3 shrink-0" />
+                      <span className="truncate">{order.link}</span>
+                    </a>
+                  </div>
+
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="p-2 rounded-xl bg-zinc-900/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">Start</div>
+                      <div className="text-xs font-mono font-bold text-gray-200">
+                        {(order.startCount ?? 0).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-zinc-900/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">Qty</div>
+                      <div className="text-xs font-mono font-bold text-white">
+                        {order.quantity.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-zinc-900/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">Remains</div>
+                      <div className="text-xs font-mono font-bold text-gray-200">
+                        {(order.remains ?? 0).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-zinc-900/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">Charge</div>
+                      <div className="text-xs font-mono font-bold text-[#00df82]">
+                        ${order.charge.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+
+      {/* Orders Table (Desktop) */}
+      <div className="hidden md:block rounded-2xl border border-zinc-800 bg-zinc-950/90 overflow-hidden shadow-xl">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
@@ -1230,9 +1414,23 @@ export default function AdminOrdersManager({
 
                       {/* 1. ID */}
                       <td className="w-px px-2.5 py-3 whitespace-nowrap space-y-0.5">
-                        <div className="font-mono font-bold text-[#00df82] text-xs">
-                          {order.id}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleCopySingleOrderId(order.id)}
+                          title="Click to copy Order ID"
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md font-mono font-bold text-xs transition-colors cursor-pointer ${
+                            copiedSingleId === order.id
+                              ? "bg-[#00df82] text-black"
+                              : "text-[#00df82] hover:bg-zinc-900"
+                          }`}
+                        >
+                          <span>{order.id}</span>
+                          {copiedSingleId === order.id ? (
+                            <CheckCircle2 className="size-3" />
+                          ) : (
+                            <Copy className="size-2.5 opacity-60" />
+                          )}
+                        </button>
                         {providerDisplayId && (
                           <div
                             title={

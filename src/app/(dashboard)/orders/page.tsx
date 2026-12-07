@@ -92,6 +92,7 @@ export default function OrdersPage() {
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [copiedIds, setCopiedIds] = useState(false);
+  const [copiedSingleId, setCopiedSingleId] = useState<number | null>(null);
 
   const fetchOrders = useCallback(async (options?: { force?: boolean; silent?: boolean }) => {
     const force = options?.force ?? false;
@@ -191,6 +192,18 @@ export default function OrdersPage() {
       setTimeout(() => setCopiedIds(false), 2000);
     } catch (err) {
       console.error("Failed to copy selected IDs:", err);
+    }
+  };
+
+  const handleCopySingleId = async (orderId: number) => {
+    try {
+      await navigator.clipboard.writeText(String(orderId));
+      setCopiedSingleId(orderId);
+      setTimeout(() => {
+        setCopiedSingleId((prev) => (prev === orderId ? null : prev));
+      }, 1800);
+    } catch (err) {
+      console.error("Failed to copy order ID:", err);
     }
   };
 
@@ -314,7 +327,180 @@ export default function OrdersPage() {
           </p>
         </div>
       ) : (
-        <div className="rounded-2xl border border-zinc-800 overflow-hidden bg-zinc-900/60 shadow-xl">
+        <>
+          {/* Mobile Phone Cards View */}
+          <div className="md:hidden space-y-3">
+            <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-zinc-800 bg-zinc-900/70">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-gray-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  aria-label="تحديد جميع الطلبات"
+                  checked={allFilteredSelected}
+                  onChange={toggleSelectAll}
+                  className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                />
+                <span>تحديد الكل ({filtered.length})</span>
+              </label>
+              <span className="text-[11px] text-gray-400">اضغط على ID للنسخ</span>
+            </div>
+
+            {filtered.map((order) => {
+              const progress = getOrderProgress(order);
+              const isCancelledOrRefunded =
+                order.status === "cancelled" || order.status === "refunded";
+              const isChecked = selectedIds.includes(order.id);
+              const isCopied = copiedSingleId === order.id;
+
+              return (
+                <div
+                  key={order.id}
+                  className={`rounded-2xl border p-4 space-y-3 shadow-lg transition-colors ${
+                    isChecked
+                      ? "border-[#00df82]/50 bg-emerald-950/20"
+                      : "border-zinc-800 bg-zinc-900/70"
+                  }`}
+                >
+                  {/* Card Top Row: Checkbox + Clickable ID Copy Button + Status */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        aria-label={`تحديد الطلب ${order.id}`}
+                        checked={isChecked}
+                        onChange={() => toggleSelectOne(order.id)}
+                        className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleCopySingleId(order.id)}
+                        title="اضغط لنسخ رقم الطلب"
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono text-xs font-extrabold transition-all cursor-pointer active:scale-95 ${
+                          isCopied
+                            ? "bg-[#00df82] text-black border-[#00df82] shadow-md shadow-[#00df82]/25"
+                            : "bg-zinc-950 hover:bg-zinc-800 text-[#00df82] border-[#00df82]/40"
+                        }`}
+                      >
+                        <span>{order.id}</span>
+                        {isCopied ? (
+                          <>
+                            <CheckCircle2 className="size-3.5" />
+                            <span className="font-sans text-[11px]">تم النسخ</span>
+                          </>
+                        ) : (
+                          <Copy className="size-3.5 opacity-85" />
+                        )}
+                      </button>
+                    </div>
+
+                    <span
+                      className={`inline-block px-2.5 py-1 rounded-lg text-[11px] font-bold border ${
+                        statusConfig[order.status].color
+                      }`}
+                    >
+                      {statusConfig[order.status].label}
+                    </span>
+                  </div>
+
+                  {/* Service Name & Link */}
+                  <div className="space-y-1">
+                    <div className="text-sm font-bold text-white leading-snug">
+                      {order.serviceName}
+                    </div>
+                    <a
+                      href={order.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      dir="ltr"
+                      className="text-xs text-gray-400 hover:text-[#00df82] flex items-center gap-1.5 font-mono truncate"
+                    >
+                      <ExternalLink className="size-3 shrink-0" />
+                      <span className="truncate">{order.link}</span>
+                    </a>
+                  </div>
+
+                  {/* Metrics Grid */}
+                  <div className="grid grid-cols-4 gap-2 text-center">
+                    <div className="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">البداية</div>
+                      <div className="text-xs font-mono font-bold text-gray-200 mt-0.5">
+                        {(order.startCount ?? 0).toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">المطلوب</div>
+                      <div className="text-xs font-mono font-bold text-white mt-0.5">
+                        {order.quantity.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">المتبقي</div>
+                      <div
+                        className={`text-xs font-mono font-bold mt-0.5 ${
+                          isCancelledOrRefunded
+                            ? "text-red-300"
+                            : progress.remaining === 0
+                              ? "text-[#00df82]"
+                              : "text-amber-300"
+                        }`}
+                      >
+                        {progress.remaining.toLocaleString()}
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-zinc-950/90 border border-zinc-800/80">
+                      <div className="text-[10px] text-gray-400">التكلفة</div>
+                      <div className="text-xs font-mono font-bold text-white mt-0.5">
+                        {formatAmount(order.charge, 2)}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Rate Progress Bar */}
+                  <div className="p-2.5 rounded-xl bg-zinc-950/80 border border-zinc-800/80 space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <span
+                        className={`font-bold flex items-center gap-1 ${
+                          isCancelledOrRefunded ? "text-red-400" : "text-[#00df82]"
+                        }`}
+                      >
+                        <TrendingUp className="size-3" />
+                        <span>معدل الزيادة: +{progress.delivered.toLocaleString()}</span>
+                      </span>
+                      <span
+                        className={`font-bold ${
+                          isCancelledOrRefunded ? "text-red-300" : "text-gray-200"
+                        }`}
+                      >
+                        {progress.ratePercent}%
+                      </span>
+                    </div>
+                    <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${progress.barColor}`}
+                        style={{ width: `${progress.ratePercent}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Card Footer */}
+                  <div className="flex items-center justify-between pt-1 text-xs">
+                    <span className="text-gray-500 font-mono">
+                      {new Date(order.createdAt).toLocaleDateString("ar-EG")}
+                    </span>
+                    <Link
+                      href={`/tickets?orderId=${order.id}`}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/70 border border-[#00df82]/30 text-[#00df82] text-xs font-bold transition-colors"
+                    >
+                      <Ticket className="size-3.5" />
+                      <span>فتح تذكرة</span>
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block rounded-2xl border border-zinc-800 overflow-hidden bg-zinc-900/60 shadow-xl">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -363,7 +549,25 @@ export default function OrdersPage() {
                           className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
                         />
                       </td>
-                      <td className="px-4 py-3.5 font-mono text-xs text-gray-500">{order.id}</td>
+                      <td className="px-4 py-3.5 font-mono text-xs">
+                        <button
+                          type="button"
+                          onClick={() => handleCopySingleId(order.id)}
+                          title="اضغط لنسخ رقم الطلب"
+                          className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
+                            copiedSingleId === order.id
+                              ? "bg-[#00df82] text-black border-[#00df82]"
+                              : "bg-zinc-950 hover:bg-zinc-800 text-gray-300 hover:text-white border-zinc-800"
+                          }`}
+                        >
+                          <span>{order.id}</span>
+                          {copiedSingleId === order.id ? (
+                            <CheckCircle2 className="size-3" />
+                          ) : (
+                            <Copy className="size-3 opacity-60" />
+                          )}
+                        </button>
+                      </td>
                       <td className="px-4 py-3.5 font-medium text-gray-200 max-w-[200px] truncate">
                         {order.serviceName}
                       </td>
@@ -455,7 +659,8 @@ export default function OrdersPage() {
               </tbody>
             </table>
           </div>
-        </div>
+          </div>
+        </>
       )}
     </div>
   );
