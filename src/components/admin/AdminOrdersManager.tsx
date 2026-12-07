@@ -820,17 +820,17 @@ export default function AdminOrdersManager({
           <table className="w-full text-left text-sm">
             <thead className="bg-zinc-900/90 border-b border-zinc-800 text-xs text-gray-400">
               <tr>
-                <th className="p-3.5 whitespace-nowrap">ID</th>
-                <th className="p-3.5 whitespace-nowrap">User</th>
-                <th className="p-3.5 whitespace-nowrap">Link</th>
-                <th className="p-3.5 whitespace-nowrap">Start Count</th>
-                <th className="p-3.5 whitespace-nowrap">Quantity</th>
-                <th className="p-3.5 whitespace-nowrap">Service</th>
-                <th className="p-3.5 whitespace-nowrap">Status</th>
-                <th className="p-3.5 whitespace-nowrap">Remains</th>
-                <th className="p-3.5 whitespace-nowrap">Created</th>
-                <th className="p-3.5 whitespace-nowrap">Mode</th>
-                <th className="p-3.5 whitespace-nowrap text-right">Actions</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">ID</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">User</th>
+                <th className="min-w-[240px] w-[30%] px-3.5 py-3 whitespace-nowrap">Link</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">Start Count</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">Quantity</th>
+                <th className="min-w-[240px] w-[30%] px-3.5 py-3 whitespace-nowrap">Service</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">Status</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">Remains</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">Created</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap">Mode</th>
+                <th className="w-px px-2.5 py-3 whitespace-nowrap text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
@@ -858,8 +858,8 @@ export default function AdminOrdersManager({
                   return (
                     <tr key={order.id} className="hover:bg-zinc-900/40 transition-colors">
                       {/* 1. ID */}
-                      <td className="p-3.5 whitespace-nowrap space-y-0.5">
-                        <div className="font-mono font-bold text-[#00df82]">
+                      <td className="w-px px-2.5 py-3 whitespace-nowrap space-y-0.5">
+                        <div className="font-mono font-bold text-[#00df82] text-xs">
                           {order.id}
                         </div>
                         {order.providerOrderId && (
@@ -870,8 +870,8 @@ export default function AdminOrdersManager({
                       </td>
 
                       {/* 2. User */}
-                      <td className="p-3.5 whitespace-nowrap">
-                        <div className="font-bold text-white">{order.user?.username}</div>
+                      <td className="w-px px-2.5 py-3 whitespace-nowrap">
+                        <div className="font-bold text-white text-xs">{order.user?.username}</div>
                         {order.ipAddress && (
                           <div className="text-[10px] font-mono text-gray-500">
                             {order.ipAddress}
@@ -879,27 +879,29 @@ export default function AdminOrdersManager({
                         )}
                       </td>
 
-                      {/* 3. Link */}
-                      <td className="p-3.5 max-w-[200px]">
+                      {/* 3. Link (Expanded wide column) */}
+                      <td className="min-w-[240px] w-[30%] px-3.5 py-3">
                         <a
                           href={order.link}
                           target="_blank"
                           rel="noopener noreferrer"
                           title={order.link}
-                          className="inline-flex items-center gap-1 text-xs text-[#00df82]/85 hover:text-[#00df82] max-w-[190px]"
+                          className="flex items-start gap-1.5 text-xs text-[#00df82]/90 hover:text-[#00df82] group"
                         >
-                          <ExternalLink className="size-3 shrink-0" />
-                          <span className="truncate font-mono">{order.link}</span>
+                          <ExternalLink className="size-3.5 shrink-0 mt-0.5" />
+                          <span className="font-mono break-all line-clamp-2 group-hover:underline">
+                            {order.link}
+                          </span>
                         </a>
                       </td>
 
                       {/* 4. Start Count */}
-                      <td className="p-3.5 font-mono text-xs text-gray-200 whitespace-nowrap">
+                      <td className="w-px px-2.5 py-3 font-mono text-xs text-gray-200 whitespace-nowrap">
                         {(order.startCount ?? 0).toLocaleString()}
                       </td>
 
                       {/* 5. Quantity */}
-                      <td className="p-3.5 whitespace-nowrap">
+                      <td className="w-px px-2.5 py-3 whitespace-nowrap">
                         <div className="font-mono text-xs font-bold text-white">
                           {order.quantity.toLocaleString()}
                         </div>
@@ -908,8 +910,8 @@ export default function AdminOrdersManager({
                         </div>
                       </td>
 
-                      {/* 6. Service */}
-                      <td className="p-3.5 max-w-[220px] space-y-1">
+                      {/* 6. Service (Expanded wide column) */}
+                      <td className="min-w-[240px] w-[30%] px-3.5 py-3 space-y-1">
                         <div className="flex flex-wrap items-center gap-1">
                           <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[10px] text-gray-300">
                             {order.serviceId}
@@ -921,27 +923,27 @@ export default function AdminOrdersManager({
                             </span>
                           )}
                         </div>
-                        <div className="text-xs font-medium text-gray-200 truncate" title={order.serviceName}>
+                        <div className="text-xs font-medium text-gray-200 leading-snug line-clamp-2" title={order.serviceName}>
                           {order.serviceName}
                         </div>
                       </td>
 
                       {/* 7. Status */}
-                      <td className="p-3.5 whitespace-nowrap">
+                      <td className="w-px px-2.5 py-3 whitespace-nowrap">
                         <span
-                          className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-bold border ${cfg.badge}`}
+                          className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold border ${cfg.badge}`}
                         >
                           {cfg.label}
                         </span>
                       </td>
 
                       {/* 8. Remains */}
-                      <td className="p-3.5 font-mono text-xs text-gray-200 whitespace-nowrap">
+                      <td className="w-px px-2.5 py-3 font-mono text-xs text-gray-200 whitespace-nowrap">
                         {(order.remains ?? 0).toLocaleString()}
                       </td>
 
                       {/* 9. Created */}
-                      <td className="p-3.5 whitespace-nowrap font-mono text-[11px] text-gray-400">
+                      <td className="w-px px-2.5 py-3 whitespace-nowrap font-mono text-[11px] text-gray-400">
                         <div>{new Date(order.createdAt).toLocaleDateString("en-US")}</div>
                         <div className="text-[10px] text-gray-500">
                           {new Date(order.createdAt).toLocaleTimeString("en-US", {
@@ -952,7 +954,7 @@ export default function AdminOrdersManager({
                       </td>
 
                       {/* 10. Mode */}
-                      <td className="p-3.5 whitespace-nowrap">
+                      <td className="w-px px-2.5 py-3 whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 rounded-md text-[11px] font-bold border ${
                             isAutoMode
@@ -965,13 +967,13 @@ export default function AdminOrdersManager({
                       </td>
 
                       {/* 11. Actions Dropdown Menu Trigger */}
-                      <td className="p-3.5 whitespace-nowrap text-right">
+                      <td className="w-px px-2.5 py-3 whitespace-nowrap text-right">
                         <button
                           type="button"
                           disabled={busy}
                           aria-expanded={menuOpenForRow}
                           onClick={(e) => openActionsDropdown(e, order)}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
                             menuOpenForRow
                               ? "bg-[#00df82] text-black border-[#00df82]"
                               : "bg-zinc-900 hover:bg-zinc-800 text-white border-zinc-700"
