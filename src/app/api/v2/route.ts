@@ -171,6 +171,7 @@ export async function POST(req: NextRequest) {
             link,
             quantity,
             charge,
+            remains: quantity,
             status: "pending",
             ipAddress: clientIp,
           },

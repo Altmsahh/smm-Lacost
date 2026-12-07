@@ -8,6 +8,7 @@ import {
   sanitizeSearchInput,
 } from "@/lib/validators";
 import { SMMProviderClient } from "@/lib/provider-api";
+import { syncOrdersFromProviders } from "@/lib/order-sync";
 
 const VALID_STATUSES = [
   "pending",
@@ -224,6 +225,10 @@ export async function GET(req: NextRequest) {
       return auth.response;
     }
 
+    await syncOrdersFromProviders({ limit: 15 }).catch((err) => {
+      console.error("Admin order sync warning:", err);
+    });
+
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status")?.trim() || "all";
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
@@ -318,6 +323,10 @@ export async function PATCH(req: NextRequest) {
     if (!auth.authorized) {
       return auth.response;
     }
+
+    await syncOrdersFromProviders({ limit: 15 }).catch((err) => {
+      console.error("Admin order sync warning:", err);
+    });
 
     const body = await req.json();
 

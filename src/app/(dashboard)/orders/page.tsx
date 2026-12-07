@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { ShoppingCart, ExternalLink, Search, Ticket } from "lucide-react";
+import { ShoppingCart, ExternalLink, Search, Ticket, RefreshCw, TrendingUp } from "lucide-react";
 import { useCurrency } from "@/providers";
 import { sanitizeSearchInput } from "@/lib/validators";
 
@@ -30,17 +30,58 @@ const statusConfig: Record<OrderStatus, { label: string; color: string }> = {
   refunded: { label: "تم التعويض", color: "bg-purple-950/40 text-purple-400 border-purple-800/40" },
 };
 
+function getOrderProgress(order: OrderItem): {
+  delivered: number;
+  remaining: number;
+  ratePercent: number;
+  barColor: string;
+} {
+  const total = Math.max(0, order.quantity);
+  if (order.status === "completed") {
+    return {
+      delivered: total,
+      remaining: 0,
+      ratePercent: total > 0 ? 100 : 0,
+      barColor: "bg-[#00df82]",
+    };
+  }
+
+  const isLegacyUnstartedPending =
+    order.status === "pending" &&
+    (order.remains ?? 0) === 0 &&
+    (order.startCount ?? 0) === 0;
+
+  const remaining = isLegacyUnstartedPending
+    ? total
+    : Math.min(total, Math.max(0, order.remains ?? total));
+  const delivered = Math.max(0, total - remaining);
+  const ratePercent = total > 0 ? Math.min(100, Math.round((delivered / total) * 100)) : 0;
+
+  let barColor = "bg-[#00df82]";
+  if (order.status === "partial") barColor = "bg-orange-400";
+  else if (order.status === "processing") barColor = "bg-cyan-400";
+  else if (order.status === "cancelled" || order.status === "refunded") barColor = "bg-red-400";
+
+  return { delivered, remaining, ratePercent, barColor };
+}
+
 export default function OrdersPage() {
   const { formatAmount } = useCurrency();
   const [orders, setOrders] = useState<OrderItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
 
-  const fetchOrders = async () => {
-    setLoading(true);
+  const fetchOrders = useCallback(async (options?: { force?: boolean; silent?: boolean }) => {
+    const force = options?.force ?? false;
+    const silent = options?.silent ?? false;
+    if (!silent) {
+      if (force) setRefreshing(true);
+      else setLoading(true);
+    }
     try {
-      const res = await fetch("/api/orders", {
+      const res = await fetch(force ? "/api/orders?refresh=1" : "/api/orders", {
         credentials: "same-origin",
       });
       const data = await res.json();
@@ -49,13 +90,29 @@ export default function OrdersPage() {
       }
     } catch (err) {
       console.error("Failed to fetch orders", err);
+    } finally {
+      if (!silent) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-    setLoading(false);
-  };
+  }, []);
 
   useEffect(() => {
     fetchOrders();
-  }, []);
+  }, [fetchOrders]);
+
+  const hasActiveOrders = orders.some(
+    (o) => o.status === "pending" || o.status === "processing" || o.status === "in_progress"
+  );
+
+  useEffect(() => {
+    if (!hasActiveOrders) return;
+    const interval = setInterval(() => {
+      fetchOrders({ silent: true });
+    }, 20000);
+    return () => clearInterval(interval);
+  }, [hasActiveOrders, fetchOrders]);
 
   const filtered = orders.filter((o) => {
     if (statusFilter !== "all" && o.status !== statusFilter) return false;
@@ -92,13 +149,25 @@ export default function OrdersPage() {
           </p>
         </div>
 
-        <Link
-          href="/tickets"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-950/90 border border-[#00df82]/40 text-[#00df82] text-xs font-extrabold transition-all w-fit"
-        >
-          <Ticket className="size-4" />
-          <span>فتح تذكرة دعم</span>
-        </Link>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => fetchOrders({ force: true })}
+            disabled={refreshing || loading}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-gray-200 text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw className={`size-4 text-[#00df82] ${refreshing || loading ? "animate-spin" : ""}`} />
+            <span>تحديث الحالة</span>
+          </button>
+
+          <Link
+            href="/tickets"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-950/90 border border-[#00df82]/40 text-[#00df82] text-xs font-extrabold transition-all w-fit"
+          >
+            <Ticket className="size-4" />
+            <span>فتح تذكرة دعم</span>
+          </Link>
+        </div>
       </div>
 
       {/* Filters */}
@@ -154,7 +223,9 @@ export default function OrdersPage() {
                   <th className="text-right px-4 py-3.5 font-medium">رقم الطلب</th>
                   <th className="text-right px-4 py-3.5 font-medium">الخدمة</th>
                   <th className="text-right px-4 py-3.5 font-medium">الرابط</th>
-                  <th className="text-center px-4 py-3.5 font-medium">الكمية</th>
+                  <th className="text-center px-4 py-3.5 font-medium">الكمية المطلوبة</th>
+                  <th className="text-center px-4 py-3.5 font-medium">المتبقي</th>
+                  <th className="text-center px-4 py-3.5 font-medium">معدل الزيادة</th>
                   <th className="text-center px-4 py-3.5 font-medium">التكلفة</th>
                   <th className="text-center px-4 py-3.5 font-medium">الحالة</th>
                   <th className="text-center px-4 py-3.5 font-medium">التاريخ</th>
@@ -162,51 +233,89 @@ export default function OrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.map((order) => (
-                  <tr key={order.id} className="border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors">
-                    <td className="px-4 py-3.5 font-mono text-xs text-gray-500">{order.id}</td>
-                    <td className="px-4 py-3.5 font-medium text-gray-200 max-w-[200px] truncate">
-                      {order.serviceName}
-                    </td>
-                    <td className="px-4 py-3.5 max-w-[150px]">
-                      <a
-                        href={order.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-gray-300 hover:text-white flex items-center gap-1 truncate"
-                      >
-                        <ExternalLink className="size-3 shrink-0 text-gray-500" />
-                        <span className="truncate">{order.link}</span>
-                      </a>
-                    </td>
-                    <td className="px-4 py-3.5 text-center font-mono text-gray-300">{order.quantity.toLocaleString()}</td>
-                    <td className="px-4 py-3.5 text-center text-white font-bold font-mono">
-                      {formatAmount(order.charge, 4)}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <span
-                        className={`inline-block px-2.5 py-1 rounded-lg text-xs font-medium border ${
-                          statusConfig[order.status].color
-                        }`}
-                      >
-                        {statusConfig[order.status].label}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-center text-gray-500 text-xs font-mono">
-                      {new Date(order.createdAt).toLocaleDateString("ar-EG")}
-                    </td>
-                    <td className="px-4 py-3.5 text-center">
-                      <Link
-                        href={`/tickets?orderId=${order.id}`}
-                        title="فتح تذكرة دعم بخصوص هذا الطلب"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/70 border border-[#00df82]/30 text-[#00df82] text-xs font-bold transition-colors"
-                      >
-                        <Ticket className="size-3.5" />
-                        <span>تذكرة</span>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {filtered.map((order) => {
+                  const progress = getOrderProgress(order);
+                  return (
+                    <tr key={order.id} className="border-b border-zinc-800/60 hover:bg-zinc-800/40 transition-colors">
+                      <td className="px-4 py-3.5 font-mono text-xs text-gray-500">{order.id}</td>
+                      <td className="px-4 py-3.5 font-medium text-gray-200 max-w-[200px] truncate">
+                        {order.serviceName}
+                      </td>
+                      <td className="px-4 py-3.5 max-w-[150px]">
+                        <a
+                          href={order.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-gray-300 hover:text-white flex items-center gap-1 truncate"
+                        >
+                          <ExternalLink className="size-3 shrink-0 text-gray-500" />
+                          <span className="truncate">{order.link}</span>
+                        </a>
+                      </td>
+                      <td className="px-4 py-3.5 text-center font-mono">
+                        <div className="text-white font-bold">{order.quantity.toLocaleString()}</div>
+                        {typeof order.startCount === "number" && order.startCount > 0 && (
+                          <div className="text-[10px] text-gray-500">
+                            البداية: {order.startCount.toLocaleString()}
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5 text-center font-mono">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${
+                            progress.remaining === 0
+                              ? "bg-emerald-950/40 text-[#00df82] border-[#00df82]/30"
+                              : "bg-amber-950/30 text-amber-300 border-amber-800/40"
+                          }`}
+                        >
+                          {progress.remaining.toLocaleString()}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 min-w-[140px]">
+                        <div className="flex flex-col items-center gap-1">
+                          <div className="w-full max-w-[130px] flex items-center justify-between text-[11px] font-mono">
+                            <span className="text-[#00df82] font-bold flex items-center gap-1">
+                              <TrendingUp className="size-3" />
+                              +{progress.delivered.toLocaleString()}
+                            </span>
+                            <span className="text-gray-200 font-bold">{progress.ratePercent}%</span>
+                          </div>
+                          <div className="w-full max-w-[130px] h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ${progress.barColor}`}
+                              style={{ width: `${progress.ratePercent}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 text-center text-white font-bold font-mono">
+                        {formatAmount(order.charge, 4)}
+                      </td>
+                      <td className="px-4 py-3.5 text-center">
+                        <span
+                          className={`inline-block px-2.5 py-1 rounded-lg text-xs font-medium border ${
+                            statusConfig[order.status].color
+                          }`}
+                        >
+                          {statusConfig[order.status].label}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 text-center text-gray-500 text-xs font-mono">
+                        {new Date(order.createdAt).toLocaleDateString("ar-EG")}
+                      </td>
+                      <td className="px-4 py-3.5 text-center">
+                        <Link
+                          href={`/tickets?orderId=${order.id}`}
+                          title="فتح تذكرة دعم بخصوص هذا الطلب"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-950/50 hover:bg-emerald-900/70 border border-[#00df82]/30 text-[#00df82] text-xs font-bold transition-colors"
+                        >
+                          <Ticket className="size-3.5" />
+                          <span>تذكرة</span>
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

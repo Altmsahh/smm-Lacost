@@ -4,6 +4,7 @@ import { authorizeCookieRequest } from "@/lib/server-session";
 import { SMMProviderClient } from "@/lib/provider-api";
 import { orderSchema } from "@/lib/validators";
 import { getClientIp } from "@/lib/request-ip";
+import { syncOrdersFromProviders } from "@/lib/order-sync";
 
 export async function GET(req: NextRequest) {
   try {
@@ -11,6 +12,17 @@ export async function GET(req: NextRequest) {
     if (!auth.authorized) {
       return auth.response;
     }
+
+    const { searchParams } = new URL(req.url);
+    const forceRefresh = searchParams.get("refresh") === "1";
+
+    await syncOrdersFromProviders({
+      userId: auth.user.id,
+      force: forceRefresh,
+      limit: 20,
+    }).catch((err) => {
+      console.error("Order sync warning:", err);
+    });
 
     const orders = await prisma.order.findMany({
       where: { userId: auth.user.id },
@@ -99,6 +111,7 @@ export async function POST(req: NextRequest) {
           link: link.trim(),
           quantity: qty,
           charge,
+          remains: qty,
           status: "pending",
           ipAddress: clientIp,
         },
