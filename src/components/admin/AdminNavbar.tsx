@@ -18,12 +18,14 @@ import {
   X,
   LayoutDashboard,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import { authService } from "@/services";
 
 const adminNavItems = [
   { key: "user", label: "Users", href: "/admin/users", icon: Users },
   { key: "order", label: "Order", href: "/admin/orders", icon: ShoppingCart },
+  { key: "deposits", label: "Deposits", href: "/admin/deposits", icon: Wallet },
   { key: "refill", label: "Refill", href: "/admin/refill", icon: RotateCcw },
   { key: "cancel", label: "Cancel", href: "/admin/cancel", icon: XCircle },
   { key: "services", label: "Services", href: "/admin/services", icon: Layers },

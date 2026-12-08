@@ -46,6 +46,12 @@ enum TicketStatus {
   closed
 }
 
+enum DepositStatus {
+  pending
+  approved
+  rejected
+}
+
 model User {
   id                 String        @id @default(uuid())
   username           String        @unique
@@ -64,9 +70,10 @@ model User {
   createdAt          DateTime      @default(now())
   updatedAt          DateTime      @updatedAt
 
-  orders       Order[]
-  transactions Transaction[]
-  tickets      Ticket[]
+  orders          Order[]
+  transactions    Transaction[]
+  tickets         Ticket[]
+  depositRequests DepositRequest[]
 }
 
 model Provider {
@@ -159,4 +166,26 @@ model TicketMessage {
   body      String
   isStaff   Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+model DepositRequest {
+  id                   Int           @id @default(autoincrement())
+  userId               String
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  method               String        @default("vodafone")
+  senderPhone          String
+  amountEgp            Float
+  transferredAmountEgp Float
+  exchangeRate         Float
+  bonusUsd             Float         @default(0.0)
+  creditAmountUsd      Float
+  status               DepositStatus @default(pending)
+  adminNote            String?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+
+  @@index([userId, status, createdAt])
+  @@index([status, createdAt])
 }

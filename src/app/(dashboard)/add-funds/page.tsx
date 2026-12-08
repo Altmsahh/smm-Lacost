@@ -37,7 +37,10 @@ const quickAmounts = [50, 100, 200, 500, 1000, 2000];
 
 interface TransactionItem {
   id: number;
+  method?: string;
   amount: number;
+  status?: "pending" | "approved" | "rejected";
+  adminNote?: string | null;
   description: string;
   createdAt: string;
 }
@@ -134,7 +137,7 @@ export default function AddFundsPage() {
       amount,
       phone,
       transferredAmount,
-      amountInUsd: totalUsdWithBonus,
+      method: paymentMethod === "instapay" ? "instapay" : "vodafone",
     });
     if (!validation.success) {
       setError(validation.error.issues[0]?.message || "يرجى إدخال بيانات صحيحة");
@@ -168,7 +171,7 @@ export default function AddFundsPage() {
           amount: validAddedAmount,
           phone: phone.trim(),
           transferredAmount: validTransferredAmount,
-          amountInUsd: totalUsdWithBonus,
+          method: paymentMethod === "instapay" ? "instapay" : "vodafone",
         }),
       });
 
@@ -197,20 +200,17 @@ export default function AddFundsPage() {
         return;
       }
 
-      const creditedUsd =
-        typeof data?.transaction?.amountUsd === "number"
-          ? data.transaction.amountUsd
+      const pendingUsd =
+        typeof data?.depositRequest?.creditAmountUsd === "number"
+          ? data.depositRequest.creditAmountUsd
           : totalUsdWithBonus;
+      const reqId = data?.depositRequest?.id ? ` (${data.depositRequest.id})` : "";
       setSuccessMsg(
-        `تم تسجيل عملية الإيداع بنجاح! تم إضافة $${creditedUsd.toFixed(2)} دولار إلى رصيدك.`
+        data?.message ||
+          `تم استلام طلب الإيداع${reqId} بقيمة $${pendingUsd.toFixed(2)} دولار وهو الآن قيد المراجعة، وسيتم إضافة الرصيد فور تأكيد استلام التحويل.`
       );
       setPhone("");
       setTransferredAmount("");
-      if (user) {
-        const updated = { ...user, balance: data.newBalance ?? user.balance + creditedUsd };
-        setUser(updated);
-        localStorage.setItem("auth_user", JSON.stringify(updated));
-      }
       fetchHistory();
     } catch {
       const techMsg = "انتظر 5 دقائق ثم حاول مرة أخرى";
@@ -361,7 +361,7 @@ export default function AddFundsPage() {
                     4
                   </span>
                   <span>
-                    أدخل رقم محفظتك ومبلغ الشحن المحول في النموذج واضغط على <strong className="text-white">&quot;تأكيد الدفع وشحن الرصيد&quot;</strong> لمطابقة المبلغ وإضافة الرصيد فوراً.
+                    أدخل رقم محفظتك ومبلغ الشحن المحول في النموذج واضغط على <strong className="text-white">&quot;إرسال طلب الإيداع للمراجعة&quot;</strong> ليتم التحقق من التحويل واعتماد الرصيد.
                   </span>
                 </li>
               </ol>
@@ -574,7 +574,7 @@ export default function AddFundsPage() {
                 </span>
               </div>
               <p className="text-[11px] text-gray-500 mt-1">
-                تتم مقارنة مبلغ الشحن المدخل هنا مع المبلغ المحول من الرقم للتحقق وإضافة الرصيد فوراً.
+                تتم مطابقة مبلغ الشحن وإرسال الطلب للإدارة للتحقق من التحويل وإضافة الرصيد.
               </p>
             </div>
 
@@ -602,10 +602,10 @@ export default function AddFundsPage() {
               {submitting ? (
                 <span className="flex items-center gap-2">
                   <span className="size-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
-                  جاري تأكيد الإيداع...
+                  جاري إرسال طلب الإيداع...
                 </span>
               ) : (
-                "تأكيد الدفع وشحن الرصيد"
+                "إرسال طلب الإيداع للمراجعة"
               )}
             </Button>
           </form>
@@ -649,26 +649,51 @@ export default function AddFundsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/60">
-                  {history.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-zinc-800/30 transition-colors">
-                      <td className="px-4 py-3 font-mono text-xs text-gray-500">{tx.id}</td>
-                      <td className="px-4 py-3 text-xs font-semibold text-gray-200">فودافون كاش</td>
-                      <td className="px-4 py-3 font-mono font-bold text-[#00df82]">
-                        +${tx.amount.toFixed(2)} دولار
-                      </td>
-                      <td className="px-4 py-3 text-xs text-gray-300 max-w-sm truncate">
-                        {tx.description}
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/60 text-[#00df82] border border-[#00df82]/30">
-                          مكتمل
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-center font-mono text-xs text-gray-400">
-                        {new Date(tx.createdAt).toLocaleDateString("ar-EG")}
-                      </td>
-                    </tr>
-                  ))}
+                  {history.map((tx) => {
+                    const st = tx.status || "approved";
+                    const statusBadge =
+                      st === "pending"
+                        ? {
+                            label: "قيد المراجعة",
+                            cls: "bg-amber-950/60 text-amber-300 border-amber-700/40",
+                          }
+                        : st === "rejected"
+                          ? {
+                              label: "مرفوض",
+                              cls: "bg-red-950/60 text-red-300 border-red-800/40",
+                            }
+                          : {
+                              label: "مكتمل",
+                              cls: "bg-emerald-950/60 text-[#00df82] border-[#00df82]/30",
+                            };
+                    return (
+                      <tr key={`${st}-${tx.id}-${tx.createdAt}`} className="hover:bg-zinc-800/30 transition-colors">
+                        <td className="px-4 py-3 font-mono text-xs text-gray-500">{tx.id}</td>
+                        <td className="px-4 py-3 text-xs font-semibold text-gray-200">
+                          {tx.method === "instapay" ? "إنستاباي" : "فودافون كاش"}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-bold text-[#00df82]">
+                          +${tx.amount.toFixed(2)} دولار
+                        </td>
+                        <td className="px-4 py-3 text-xs text-gray-300 max-w-sm">
+                          <div className="truncate">{tx.description}</div>
+                          {tx.adminNote && (
+                            <div className="text-[11px] text-amber-300/90 mt-0.5 truncate">
+                              ملاحظة الإدارة: {tx.adminNote}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadge.cls}`}>
+                            {statusBadge.label}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-center font-mono text-xs text-gray-400">
+                          {new Date(tx.createdAt).toLocaleDateString("ar-EG")}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

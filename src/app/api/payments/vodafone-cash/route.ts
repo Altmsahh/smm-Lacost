@@ -11,18 +11,55 @@ export async function GET(request: NextRequest) {
       return auth.response;
     }
 
-    const transactions = await prisma.transaction.findMany({
-      where: {
-        userId: auth.user.id,
-        type: "deposit",
-      },
-      orderBy: { createdAt: "desc" },
-      take: 20,
-    });
+    const [depositRequests, legacyTransactions] = await Promise.all([
+      prisma.depositRequest.findMany({
+        where: { userId: auth.user.id },
+        orderBy: { createdAt: "desc" },
+        take: 25,
+      }),
+      prisma.transaction.findMany({
+        where: {
+          userId: auth.user.id,
+          type: "deposit",
+          NOT: { description: { contains: "طلب إيداع " } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 15,
+      }),
+    ]);
 
-    return NextResponse.json({ success: true, data: transactions });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const normalizedRequests = depositRequests.map((req) => ({
+      id: req.id,
+      method: req.method,
+      senderPhone: req.senderPhone,
+      amountEgp: req.amountEgp,
+      amount: req.creditAmountUsd,
+      status: req.status,
+      adminNote: req.adminNote,
+      description: `طلب شحن ${req.method === "instapay" ? "إنستاباي" : "فودافون كاش"} (${req.amountEgp} ج.م ≈ $${req.creditAmountUsd.toFixed(2)}) — المحفظة: ${req.senderPhone}`,
+      createdAt: req.createdAt.toISOString(),
+    }));
+
+    const normalizedLegacy = legacyTransactions.map((tx) => ({
+      id: tx.id,
+      method: "vodafone",
+      senderPhone: "",
+      amountEgp: 0,
+      amount: tx.amount,
+      status: "approved" as const,
+      adminNote: null,
+      description: tx.description,
+      createdAt: tx.createdAt.toISOString(),
+    }));
+
+    const combined = [...normalizedRequests, ...normalizedLegacy]
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 30);
+
+    return NextResponse.json({ success: true, data: combined });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : "Failed to load deposits";
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
 
@@ -49,7 +86,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { amount, phone, transferredAmount } = validation.data;
+    const { amount, phone, transferredAmount, method } = validation.data;
 
     if (Math.abs(amount - transferredAmount) > 0.001) {
       return NextResponse.json(
@@ -61,45 +98,85 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Calculate credited USD on server from the live Binance P2P USDT/EGP rate (+5% bonus >= 500 EGP)
-    const rateInfo = await getUsdToEgpRate();
-    const baseUsd = amount / (rateInfo.rate || 55.0);
-    const totalUsd = amount >= 500 ? baseUsd * 1.05 : baseUsd;
-    const creditAmount = parseFloat(totalUsd.toFixed(2));
-
-    // Atomically update balance and create transaction
-    const [updatedUser] = await prisma.$transaction([
-      prisma.user.update({
-        where: { id: user.id },
-        data: { balance: { increment: creditAmount } },
+    // Prevent spam / duplicate replay submissions while waiting for Admin review
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+    const [pendingCount, duplicatePending] = await Promise.all([
+      prisma.depositRequest.count({
+        where: { userId: user.id, status: "pending" },
       }),
-      prisma.transaction.create({
-        data: {
+      prisma.depositRequest.findFirst({
+        where: {
           userId: user.id,
-          type: "deposit",
-          amount: creditAmount,
-          balanceBefore: user.balance,
-          balanceAfter: user.balance + creditAmount,
-          description: `إيداع فودافون كاش (${amount} ج.م = $${creditAmount} دولار بسعر ${rateInfo.rate} ج.م) — المحفظة: ${phone} — المبلغ المحول: ${transferredAmount} ج.م`,
+          status: "pending",
+          senderPhone: phone,
+          amountEgp: amount,
+          createdAt: { gte: fiveMinutesAgo },
         },
+        select: { id: true },
       }),
     ]);
 
-    return NextResponse.json({
-      success: true,
-      message: "تم تسجيل الإيداع وتحديث الرصيد بنجاح!",
-      newBalance: updatedUser.balance,
-      transaction: {
+    if (duplicatePending) {
+      return NextResponse.json(
+        {
+          code: "DUPLICATE_PENDING",
+          error: "تم إرسال نفس طلب الإيداع بالفعل وهو قيد المراجعة حالياً",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (pendingCount >= 5) {
+      return NextResponse.json(
+        {
+          code: "TOO_MANY_PENDING",
+          error: "لديك 5 طلبات إيداع قيد المراجعة بالفعل، يرجى انتظار مراجعة الإدارة",
+        },
+        { status: 429 }
+      );
+    }
+
+    // Calculate expected USD credit strictly on server using live Binance P2P rate (+5% bonus >= 500 EGP)
+    const rateInfo = await getUsdToEgpRate();
+    const rate = rateInfo.rate || 55.0;
+    const baseUsd = amount / rate;
+    const bonusUsd = amount >= 500 ? baseUsd * 0.05 : 0;
+    const creditAmountUsd = parseFloat((baseUsd + bonusUsd).toFixed(2));
+
+    // Record as PENDING only — balance is NEVER credited until Admin verifies payment
+    const depositRequest = await prisma.depositRequest.create({
+      data: {
+        userId: user.id,
+        method,
+        senderPhone: phone,
         amountEgp: amount,
         transferredAmountEgp: transferredAmount,
-        amountUsd: creditAmount,
-        exchangeRate: rateInfo.rate,
-        exchangeSource: rateInfo.source,
-        phone,
-        balanceBefore: user.balance,
-        balanceAfter: updatedUser.balance,
+        exchangeRate: rate,
+        bonusUsd: parseFloat(bonusUsd.toFixed(2)),
+        creditAmountUsd,
+        status: "pending",
       },
     });
+
+    return NextResponse.json(
+      {
+        success: true,
+        status: "pending",
+        message:
+          "تم استلام طلب الإيداع بنجاح وهو الآن قيد المراجعة من الإدارة، سيتم إضافة الرصيد فور التحقق من وصول التحويل.",
+        depositRequest: {
+          id: depositRequest.id,
+          method: depositRequest.method,
+          amountEgp: depositRequest.amountEgp,
+          creditAmountUsd: depositRequest.creditAmountUsd,
+          exchangeRate: depositRequest.exchangeRate,
+          phone: depositRequest.senderPhone,
+          status: depositRequest.status,
+          createdAt: depositRequest.createdAt,
+        },
+      },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Vodafone Cash API error:", error);
     return NextResponse.json(
@@ -111,4 +188,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-

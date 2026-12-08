@@ -138,7 +138,14 @@ export const vodafoneDepositSchema = z.object({
   amount: depositAmountSchema,
   phone: egyptPhoneSchema,
   transferredAmount: depositAmountSchema,
-  amountInUsd: z.number().positive().optional(),
+  method: z.enum(["vodafone", "instapay"]).default("vodafone"),
+});
+
+export const adminDepositReviewSchema = z.object({
+  depositId: z.number().int().positive(),
+  action: z.enum(["approve", "reject"]),
+  adminNote: z.string().trim().max(300).optional(),
+  adjustedUsd: z.number().positive().max(100000).optional(),
 });
 
 export const providerSchema = z.object({
