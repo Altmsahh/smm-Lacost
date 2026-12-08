@@ -5,6 +5,22 @@ export const SESSION_COOKIE_NAME = "lacost_sid";
 export const LEGACY_COOKIE_NAMES = ["auth_token", "token"];
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
+const MIN_PRODUCTION_SECRET_LENGTH = 32;
+const DISALLOWED_WEAK_SECRET_PREFIXES = [
+  "smm-lacost-super-secret",
+  "dev-only-",
+  "replace-with-",
+  "your-secure-",
+];
+
+function isWeakSecret(secret: string): boolean {
+  if (secret.length < MIN_PRODUCTION_SECRET_LENGTH) return true;
+  const lower = secret.toLowerCase();
+  return DISALLOWED_WEAK_SECRET_PREFIXES.some((prefix) =>
+    lower.startsWith(prefix)
+  );
+}
+
 const globalForSession = globalThis as unknown as {
   ephemeralDevSessionKey?: Buffer;
 };
@@ -12,15 +28,20 @@ const globalForSession = globalThis as unknown as {
 function getSessionKey(): Buffer {
   const configuredSecret =
     process.env.SESSION_SECRET?.trim() || process.env.JWT_SECRET?.trim();
+  const isRuntimeProduction =
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build";
 
   if (configuredSecret) {
+    if (isRuntimeProduction && isWeakSecret(configuredSecret)) {
+      throw new Error(
+        "SESSION_SECRET / JWT_SECRET is too weak; must be at least 32 random characters"
+      );
+    }
     return crypto.createHash("sha256").update(configuredSecret).digest();
   }
 
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.NEXT_PHASE !== "phase-production-build"
-  ) {
+  if (isRuntimeProduction) {
     throw new Error("Missing SESSION_SECRET or JWT_SECRET environment variable");
   }
 
