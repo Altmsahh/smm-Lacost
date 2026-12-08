@@ -8,10 +8,28 @@ if (process.env.PRISMA_QUERY_ENGINE_LIBRARY && process.platform !== "win32") {
 const FALLBACK_TEST_DATABASE_URL =
   "postgresql://postgres:postgres@localhost:5432/smm_lacost_test";
 
-const activeDbUrl =
-  process.env.DATABASE_URL && process.env.DATABASE_URL.trim() !== ""
-    ? process.env.DATABASE_URL
-    : FALLBACK_TEST_DATABASE_URL;
+function normalizeDbUrl(raw?: string): string | undefined {
+  if (!raw) return undefined;
+  let val = raw.trim();
+  if (!val) return undefined;
+  val = val.replace(/^(?:DATABASE_URL|DIRECT_URL)\s*=\s*/i, "").trim();
+  val = val.replace(/^psql\s+/i, "").trim();
+  val = val.replace(/^["']+/, "").replace(/["']+$/, "").trim();
+  if (!val) return undefined;
+  return val;
+}
+
+const normalizedEnvDbUrl = normalizeDbUrl(process.env.DATABASE_URL);
+const normalizedDirectUrl = normalizeDbUrl(process.env.DIRECT_URL);
+
+if (normalizedEnvDbUrl && /^postgres(?:ql)?:\/\//i.test(normalizedEnvDbUrl)) {
+  process.env.DATABASE_URL = normalizedEnvDbUrl;
+}
+if (normalizedDirectUrl && /^postgres(?:ql)?:\/\//i.test(normalizedDirectUrl)) {
+  process.env.DIRECT_URL = normalizedDirectUrl;
+}
+
+const activeDbUrl = normalizedEnvDbUrl ?? FALLBACK_TEST_DATABASE_URL;
 
 const globalForPrisma = globalThis as unknown as {
   prisma: PrismaClient | undefined;
