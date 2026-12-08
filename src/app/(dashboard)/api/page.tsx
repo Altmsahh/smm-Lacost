@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Check,
   Code2,
@@ -595,16 +596,12 @@ export default function UserApiDocsPage() {
                 <td className="px-4 py-3 space-y-2">
                   <div className="text-gray-200">
                     Get an API key on the{" "}
-                    <a
-                      href="#account-api-key"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        if (!myApiKey) fetchMyApiKey();
-                      }}
+                    <Link
+                      href="/account"
                       className="text-[#00df82] hover:underline font-semibold"
                     >
                       Account
-                    </a>{" "}
+                    </Link>{" "}
                     page
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

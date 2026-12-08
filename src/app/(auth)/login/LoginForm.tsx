@@ -14,6 +14,8 @@ const LoginForm = () => {
   const tAuth = useTranslations("auth");
   const tNav = useTranslations("nav");
   const [showPassword, setShowPassword] = useState(false);
+  const [requires2FA, setRequires2FA] = useState(false);
+  const [twoFactorCode, setTwoFactorCode] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -58,12 +60,19 @@ const LoginForm = () => {
         body: JSON.stringify({
           email: data.email.trim(),
           password: data.password,
+          ...(requires2FA ? { twoFactorCode: twoFactorCode.trim() } : {}),
         }),
       });
       const json = await rawRes.json();
 
       if (!rawRes.ok || !json.success) {
         toast.error(json.message || "فشل تسجيل الدخول");
+        return;
+      }
+
+      if (json.requires2FA) {
+        setRequires2FA(true);
+        toast.info(json.message || "تم إرسال رمز التحقق إلى بريدك الإلكتروني");
         return;
       }
 
@@ -160,6 +169,41 @@ const LoginForm = () => {
           <p className="text-xs text-red-400 text-start">{errors.password.message}</p>
         )}
       </div>
+
+      {requires2FA && (
+        <div className="flex flex-col gap-1.5 p-3.5 rounded-xl border border-[#00df82]/40 bg-emerald-950/30">
+          <div className="flex items-center justify-between">
+            <label htmlFor="twoFactorCode" className="text-xs font-bold text-[#00df82]">
+              رمز التحقق (المصادقة الثنائية)
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                setRequires2FA(false);
+                setTwoFactorCode("");
+              }}
+              className="text-[11px] text-gray-400 hover:text-white underline cursor-pointer"
+            >
+              تغيير الحساب
+            </button>
+          </div>
+          <input
+            id="twoFactorCode"
+            type="text"
+            inputMode="numeric"
+            maxLength={6}
+            dir="ltr"
+            value={twoFactorCode}
+            onChange={(e) => setTwoFactorCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            placeholder="000000"
+            className="w-full rounded-xl border border-zinc-700 bg-zinc-950 py-2.5 px-3.5 text-center font-mono text-base tracking-[0.4em] text-white placeholder-gray-600 outline-none focus:border-[#00df82]"
+            required
+          />
+          <p className="text-[11px] text-gray-400">
+            أدخل الرمز المكون من 6 أرقام المرسل إلى بريدك الإلكتروني.
+          </p>
+        </div>
+      )}
 
       {/* Submit Button */}
       <div className="mt-2 flex flex-col gap-3">

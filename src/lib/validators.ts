@@ -353,6 +353,36 @@ export const userTicketReplySchema = z.object({
     .max(2000, "الرسالة طويلة جداً (الحد الأقصى 2000 حرف)"),
 });
 
+// ── Account Settings Schemas ──
+export const accountProfileSchema = z.object({
+  action: z.literal("update_profile"),
+  username: usernameSchema,
+  email: emailSchema,
+});
+
+export const accountPasswordSchema = z
+  .object({
+    action: z.literal("change_password"),
+    currentPassword: z.string().min(1, "يرجى إدخال كلمة المرور الحالية").max(72),
+    newPassword: passwordSchema,
+    confirmPassword: z.string().min(1, "يرجى تأكيد كلمة المرور الجديدة").max(72),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: "كلمة المرور الجديدة وتأكيدها غير متطابقتين",
+    path: ["confirmPassword"],
+  });
+
+export const accountTwoFactorSchema = z.object({
+  action: z.literal("toggle_2fa"),
+  enabled: z.boolean(),
+});
+
+export const accountPreferencesSchema = z.object({
+  action: z.literal("update_preferences"),
+  preferredLanguage: z.enum(["ar", "en"]),
+  timezone: z.string().trim().min(3).max(40),
+});
+
 // ── Type Exports ──
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;

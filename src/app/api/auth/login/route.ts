@@ -1,8 +1,42 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import prisma from "@/lib/prisma";
 import { setSessionCookie, getPermissionMaskForRole } from "@/lib/session";
 import { loginSchema } from "@/lib/validators";
+
+function hashOtpCode(code: string): string {
+  return crypto.createHash("sha256").update(code).digest("hex");
+}
+
+async function sendTwoFactorEmail(toEmail: string, code: string): Promise<void> {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) return;
+  const from = process.env.RESEND_FROM_EMAIL || "Smm Lacost <onboarding@resend.dev>";
+
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      from,
+      to: [toEmail],
+      subject: "Smm Lacost - رمز التحقق (المصادقة الثنائية)",
+      html: `<div dir="rtl" style="font-family:Arial,sans-serif;padding:20px;background:#09090b;color:#fff;border-radius:12px;">
+        <h2 style="color:#00df82;margin:0 0 12px;">Smm Lacost</h2>
+        <p style="margin:0 0 12px;">رمز التحقق الخاص بتسجيل الدخول لحسابك هو:</p>
+        <div style="font-size:28px;font-weight:bold;letter-spacing:6px;color:#00df82;padding:12px 16px;background:#18181b;border-radius:8px;display:inline-block;">${code}</div>
+        <p style="margin:12px 0 0;color:#a1a1aa;font-size:12px;">صلاحية الرمز 10 دقائق فقط. لا تشارك هذا الرمز مع أي شخص.</p>
+      </div>`,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Email send failed with status ${res.status}`);
+  }
+}
 
 // Helper to retry database queries if Neon serverless DB is waking up
 async function findUserWithRetry(identifier: string, retries = 2) {
@@ -85,6 +119,57 @@ export async function POST(req: Request) {
       );
     }
 
+    // Two-Factor Email OTP step when enabled and email service is configured
+    if (user.twoFactorEnabled && process.env.RESEND_API_KEY) {
+      const submittedOtp =
+        typeof body.twoFactorCode === "string" ? body.twoFactorCode.trim() : "";
+
+      if (!submittedOtp) {
+        const otp = String(crypto.randomInt(100000, 999999));
+        await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            twoFactorCode: hashOtpCode(otp),
+            twoFactorExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          },
+        });
+        await sendTwoFactorEmail(user.email, otp);
+
+        return NextResponse.json({
+          success: true,
+          requires2FA: true,
+          message: "تم إرسال رمز التحقق إلى بريدك الإلكتروني",
+        });
+      }
+
+      const expectedHash = user.twoFactorCode || "";
+      const actualHash = hashOtpCode(submittedOtp);
+      const isExpired =
+        !user.twoFactorExpiresAt || user.twoFactorExpiresAt.getTime() < Date.now();
+      const matches =
+        expectedHash.length === actualHash.length &&
+        crypto.timingSafeEqual(
+          Buffer.from(expectedHash, "hex"),
+          Buffer.from(actualHash, "hex")
+        );
+
+      if (isExpired || !matches) {
+        return NextResponse.json(
+          {
+            success: false,
+            requires2FA: true,
+            message: "رمز التحقق غير صحيح أو منتهي الصلاحية",
+          },
+          { status: 401 }
+        );
+      }
+
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { twoFactorCode: null, twoFactorExpiresAt: null },
+      });
+    }
+
     const userData = {
       id: user.id,
       username: user.username,
@@ -111,6 +196,13 @@ export async function POST(req: Request) {
 
     // Set short opaque HttpOnly session cookie with encrypted permission bitmask
     setSessionCookie(response, user.id, getPermissionMaskForRole(user.role));
+    if (user.preferredLanguage === "ar" || user.preferredLanguage === "en") {
+      response.cookies.set("NEXT_LOCALE", user.preferredLanguage, {
+        path: "/",
+        maxAge: 31536000,
+        sameSite: "lax",
+      });
+    }
 
     return response;
   } catch (error: any) {

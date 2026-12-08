@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import CurrencySwitcher from "@/components/CurrencySwitcher";
@@ -8,12 +8,32 @@ import AdminBadgeLink from "@/components/admin/AdminBadgeLink";
 import { authService } from "@/services";
 import { useCurrency } from "@/providers";
 import type { User } from "@/types";
-import { Wallet, User as UserIcon, LogOut } from "lucide-react";
+import { Wallet, User as UserIcon, LogOut, Bell, ChevronDown, Settings } from "lucide-react";
 
 export default function TopNavbar() {
   const [user, setUser] = useState<User | null>(null);
   const [username, setUsername] = useState<string>("");
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
   const { formatAmount } = useCurrency();
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEsc);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEsc);
+    };
+  }, [accountMenuOpen]);
 
   useEffect(() => {
     // Instant sync from client cache
@@ -97,6 +117,49 @@ export default function TopNavbar() {
           {/* فاصل جمالي */}
           <div className="h-5 w-px bg-zinc-800" />
 
+          {/* Account Dropdown Button (includes Account & Notifications) */}
+          <div ref={accountMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setAccountMenuOpen((prev) => !prev)}
+              aria-expanded={accountMenuOpen}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                accountMenuOpen
+                  ? "bg-emerald-950/60 border-[#00df82]/50 text-[#00df82]"
+                  : "bg-zinc-900/90 hover:bg-zinc-800 border-zinc-800 text-gray-200 hover:text-white"
+              }`}
+            >
+              <UserIcon className="size-3.5 text-[#00df82]" />
+              <span>Account</span>
+              <ChevronDown
+                className={`size-3.5 transition-transform ${
+                  accountMenuOpen ? "rotate-180 text-[#00df82]" : "text-gray-400"
+                }`}
+              />
+            </button>
+
+            {accountMenuOpen && (
+              <div className="absolute left-0 top-full mt-2 z-50 w-48 rounded-2xl border border-zinc-800 bg-zinc-950 p-1.5 shadow-2xl space-y-1">
+                <Link
+                  href="/account"
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-200 hover:bg-zinc-900 hover:text-[#00df82] transition-colors"
+                >
+                  <Settings className="size-3.5 text-[#00df82]" />
+                  <span>الحساب</span>
+                </Link>
+                <Link
+                  href="/notifications"
+                  onClick={() => setAccountMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-200 hover:bg-zinc-900 hover:text-[#00df82] transition-colors"
+                >
+                  <Bell className="size-3.5 text-[#00df82]" />
+                  <span>الإشعارات</span>
+                </Link>
+              </div>
+            )}
+          </div>
+
           {/* زر تسجيل الخروج */}
           <button
             onClick={() => authService.logout()}
@@ -123,6 +186,20 @@ export default function TopNavbar() {
           <AdminBadgeLink />
           {/* العملة */}
           <CurrencySwitcher compact />
+          <Link
+            href="/account"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-gray-200 hover:text-[#00df82] text-xs font-bold shrink-0"
+          >
+            <UserIcon className="size-3 text-[#00df82]" />
+            <span>Account</span>
+          </Link>
+          <Link
+            href="/notifications"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-gray-200 hover:text-[#00df82] text-xs font-bold shrink-0"
+            title="الإشعارات"
+          >
+            <Bell className="size-3 text-[#00df82]" />
+          </Link>
         </div>
 
         {/* زر تسجيل الخروج */}

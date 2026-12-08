@@ -17,6 +17,8 @@ import {
   Server,
   ShieldCheck,
   Ticket,
+  User as UserIcon,
+  Bell,
 } from "lucide-react";
 
 const navItems = [
@@ -27,6 +29,8 @@ const navItems = [
   { label: "تعويضات الطلبات", href: "/refunds", icon: RotateCcw },
   { label: "إضافة أموال", href: "/add-funds", icon: Wallet },
   { label: "الدعم والتذاكر", href: "/tickets", icon: Ticket },
+  { label: "الإشعارات", href: "/notifications", icon: Bell },
+  { label: "الحساب", href: "/account", icon: UserIcon },
   { label: "واجهة البرمجة", href: "/api", icon: Server },
   { label: "شروط الاستخدام", href: "/terms", icon: ShieldCheck },
 ];
