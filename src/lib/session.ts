@@ -8,7 +8,7 @@ export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 const SESSION_SECRET =
   process.env.SESSION_SECRET ||
   process.env.JWT_SECRET ||
-  "smm-lacost-super-secret-key-2026";
+  "dev-only-change-jwt-secret-in-env";
 
 // 32-byte AES-256 key derived once from secret
 const SESSION_KEY = crypto.createHash("sha256").update(SESSION_SECRET).digest();
