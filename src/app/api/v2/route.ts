@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { SMMProviderClient } from "@/lib/provider-api";
 import { REGEX } from "@/lib/validators";
 import { getClientIp } from "@/lib/request-ip";
+import { createOrderWithAtomicBalance } from "@/lib/order-create";
 
 async function parseBody(req: NextRequest): Promise<Record<string, any>> {
   const contentType = req.headers.get("content-type") || "";
@@ -98,6 +99,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
     }
 
+    if (user.status !== "active") {
+      return NextResponse.json({ error: "Account is suspended or banned" }, { status: 403 });
+    }
+
     // 2. ACTION: BALANCE
     if (action === "balance") {
       return NextResponse.json({
@@ -156,33 +161,24 @@ export async function POST(req: NextRequest) {
       }
 
       const charge = parseFloat(((service.rate * quantity) / 1000).toFixed(4));
-      if (user.balance < charge) {
+      const clientIp = getClientIp(req);
+
+      // Atomically verify active status + sufficient balance inside transaction
+      const debitResult = await createOrderWithAtomicBalance({
+        userId: user.id,
+        serviceId: service.id,
+        serviceName: service.name,
+        link,
+        quantity,
+        charge,
+        ipAddress: clientIp,
+      });
+
+      if (!debitResult.ok) {
         return NextResponse.json({ error: "Not enough funds on balance" }, { status: 400 });
       }
 
-      const clientIp = getClientIp(req);
-
-      // Execute in transaction: deduct balance, create order
-      const newOrder = await prisma.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id: user.id },
-          data: { balance: { decrement: charge } },
-        });
-
-        return await tx.order.create({
-          data: {
-            userId: user.id,
-            serviceId: service.id,
-            serviceName: service.name,
-            link,
-            quantity,
-            charge,
-            remains: quantity,
-            status: "pending",
-            ipAddress: clientIp,
-          },
-        });
-      });
+      const newOrder = debitResult.order;
 
       // If connected to remote provider, optionally forward order and store external ID
       if (service.provider && service.providerServiceId) {

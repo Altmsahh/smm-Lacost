@@ -5,6 +5,7 @@ import { SMMProviderClient } from "@/lib/provider-api";
 import { orderSchema } from "@/lib/validators";
 import { getClientIp } from "@/lib/request-ip";
 import { syncOrdersFromProviders } from "@/lib/order-sync";
+import { createOrderWithAtomicBalance } from "@/lib/order-create";
 
 export async function GET(req: NextRequest) {
   try {
@@ -85,38 +86,29 @@ export async function POST(req: NextRequest) {
     }
 
     const charge = parseFloat(((service.rate * qty) / 1000).toFixed(4));
-    if (user.balance < charge) {
+    const clientIp = getClientIp(req);
+
+    // Atomically verify active status + sufficient balance inside transaction before debiting
+    const debitResult = await createOrderWithAtomicBalance({
+      userId: user.id,
+      serviceId: service.id,
+      serviceName: service.name,
+      link: link.trim(),
+      quantity: qty,
+      charge,
+      ipAddress: clientIp,
+    });
+
+    if (!debitResult.ok) {
       return NextResponse.json(
         {
-          error: `رصيدك الحالي ($${user.balance.toFixed(2)}) غير كافٍ. تكلفة الطلب هي $${charge.toFixed(2)}`,
+          error: `رصيدك الحالي ($${debitResult.currentBalance.toFixed(2)}) غير كافٍ. تكلفة الطلب هي $${charge.toFixed(2)}`,
         },
         { status: 400 }
       );
     }
 
-    const clientIp = getClientIp(req);
-
-    // Deduct balance and create order transactionally
-    const order = await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: user.id },
-        data: { balance: { decrement: charge } },
-      });
-
-      return await tx.order.create({
-        data: {
-          userId: user.id,
-          serviceId: service.id,
-          serviceName: service.name,
-          link: link.trim(),
-          quantity: qty,
-          charge,
-          remains: qty,
-          status: "pending",
-          ipAddress: clientIp,
-        },
-      });
-    });
+    const order = debitResult.order;
 
     // If connected to remote provider, forward order and save external order ID
     if (service.provider && service.providerServiceId) {
@@ -150,7 +142,7 @@ export async function POST(req: NextRequest) {
         serviceName: order.serviceName,
         charge: order.charge,
         quantity: order.quantity,
-        newBalance: user.balance - charge,
+        newBalance: debitResult.newBalance,
       },
     });
   } catch (error: any) {
