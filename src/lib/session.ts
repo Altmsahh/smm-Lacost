@@ -5,13 +5,30 @@ export const SESSION_COOKIE_NAME = "lacost_sid";
 export const LEGACY_COOKIE_NAMES = ["auth_token", "token"];
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  process.env.JWT_SECRET ||
-  "dev-only-change-jwt-secret-in-env";
+const globalForSession = globalThis as unknown as {
+  ephemeralDevSessionKey?: Buffer;
+};
 
-// 32-byte AES-256 key derived once from secret
-const SESSION_KEY = crypto.createHash("sha256").update(SESSION_SECRET).digest();
+function getSessionKey(): Buffer {
+  const configuredSecret =
+    process.env.SESSION_SECRET?.trim() || process.env.JWT_SECRET?.trim();
+
+  if (configuredSecret) {
+    return crypto.createHash("sha256").update(configuredSecret).digest();
+  }
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
+    throw new Error("Missing SESSION_SECRET or JWT_SECRET environment variable");
+  }
+
+  if (!globalForSession.ephemeralDevSessionKey) {
+    globalForSession.ephemeralDevSessionKey = crypto.randomBytes(32);
+  }
+  return globalForSession.ephemeralDevSessionKey;
+}
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -115,7 +132,7 @@ export function createSessionToken(
   const expSeconds = Math.floor(Date.now() / 1000) + ttlSeconds;
   const plain = encodePayload(userId, permissionMask, expSeconds);
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv("aes-256-gcm", SESSION_KEY, iv);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getSessionKey(), iv);
   const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
   const tag = cipher.getAuthTag();
 
@@ -139,7 +156,7 @@ export function verifySessionToken(
     const tag = raw.subarray(raw.length - 16);
     const ciphertext = raw.subarray(12, raw.length - 16);
 
-    const decipher = crypto.createDecipheriv("aes-256-gcm", SESSION_KEY, iv);
+    const decipher = crypto.createDecipheriv("aes-256-gcm", getSessionKey(), iv);
     decipher.setAuthTag(tag);
     const plain = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
 
