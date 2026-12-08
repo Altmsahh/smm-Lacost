@@ -34,7 +34,7 @@ export const REGEX = {
   /** Comma-separated positive integer IDs for API v2 batch status */
   ORDER_ID_LIST: /^[1-9]\d{0,8}(?:\s*,\s*[1-9]\d{0,8}){0,99}$/,
   /** Supported API v2 actions */
-  API_V2_ACTION: /^(services|balance|add|status)$/,
+  API_V2_ACTION: /^(services|balance|add|status|refill|refill_status|cancel)$/,
   /** Supported UI locales */
   LOCALE: /^(ar|en)$/,
 } as const;

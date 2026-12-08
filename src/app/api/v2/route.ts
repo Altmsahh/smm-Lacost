@@ -111,6 +111,8 @@ export async function POST(req: NextRequest) {
       const rawService = String(params.service ?? "").trim();
       const link = String(params.link ?? "").trim();
       const rawQuantity = String(params.quantity ?? "").trim();
+      const rawRuns = params.runs !== undefined ? String(params.runs).trim() : "";
+      const rawInterval = params.interval !== undefined ? String(params.interval).trim() : "";
 
       if (
         !REGEX.POSITIVE_INT.test(rawService) ||
@@ -122,6 +124,10 @@ export async function POST(req: NextRequest) {
           { status: 400 }
         );
       }
+
+      const runs = rawRuns && REGEX.POSITIVE_INT.test(rawRuns) ? parseInt(rawRuns, 10) : undefined;
+      const interval =
+        rawInterval && REGEX.POSITIVE_INT.test(rawInterval) ? parseInt(rawInterval, 10) : undefined;
 
       const serviceId = parseInt(rawService, 10);
       const quantity = parseInt(rawQuantity, 10);
@@ -190,6 +196,8 @@ export async function POST(req: NextRequest) {
             service: service.providerServiceId,
             link,
             quantity,
+            ...(runs ? { runs } : {}),
+            ...(interval ? { interval } : {}),
           });
           if (provResult?.order) {
             await prisma.order.update({
@@ -270,6 +278,214 @@ export async function POST(req: NextRequest) {
         remains: String(order.remains || 0),
         currency: "USD",
       });
+    }
+
+    // 5. ACTION: REFILL (Single or Multiple)
+    if (action === "refill") {
+      if (params.orders) {
+        const rawOrders = String(params.orders).trim();
+        if (!REGEX.ORDER_ID_LIST.test(rawOrders)) {
+          return NextResponse.json({ error: "Invalid orders parameter" }, { status: 400 });
+        }
+        const orderIds = rawOrders
+          .split(",")
+          .map((id) => parseInt(id.trim(), 10))
+          .filter((id) => !isNaN(id));
+
+        const orders = await prisma.order.findMany({
+          where: { id: { in: orderIds }, userId: user.id },
+          include: { service: { include: { provider: true } } },
+        });
+
+        const results = await Promise.all(
+          orderIds.map(async (id) => {
+            const ord = orders.find((o) => o.id === id);
+            if (!ord) {
+              return { order: id, refill: { error: "Incorrect order ID" } };
+            }
+            if (ord.providerOrderId && ord.service?.provider) {
+              try {
+                const client = new SMMProviderClient(
+                  ord.service.provider.url,
+                  ord.service.provider.apiKey,
+                  ord.service.provider.username || undefined
+                );
+                const provRefill = await client.requestRefill(ord.providerOrderId);
+                if (provRefill?.error) {
+                  return { order: id, refill: { error: provRefill.error } };
+                }
+                return { order: id, refill: Number(provRefill?.refill) || ord.id };
+              } catch {
+                return { order: id, refill: ord.id };
+              }
+            }
+            return { order: id, refill: ord.id };
+          })
+        );
+
+        return NextResponse.json(results);
+      }
+
+      const rawOrderId = String(params.order ?? "").trim();
+      if (!REGEX.POSITIVE_INT.test(rawOrderId)) {
+        return NextResponse.json({ error: "Valid Order ID is required" }, { status: 400 });
+      }
+      const orderId = parseInt(rawOrderId, 10);
+      const ord = await prisma.order.findFirst({
+        where: { id: orderId, userId: user.id },
+        include: { service: { include: { provider: true } } },
+      });
+
+      if (!ord) {
+        return NextResponse.json({ error: "Incorrect order ID" }, { status: 400 });
+      }
+
+      let refillId = String(ord.id);
+      if (ord.providerOrderId && ord.service?.provider) {
+        try {
+          const client = new SMMProviderClient(
+            ord.service.provider.url,
+            ord.service.provider.apiKey,
+            ord.service.provider.username || undefined
+          );
+          const provRefill = await client.requestRefill(ord.providerOrderId);
+          if (provRefill?.error) {
+            return NextResponse.json({ error: provRefill.error }, { status: 400 });
+          }
+          if (provRefill?.refill) refillId = String(provRefill.refill);
+        } catch {
+          // fallback to local order ID reference
+        }
+      }
+
+      return NextResponse.json({ refill: refillId });
+    }
+
+    // 6. ACTION: REFILL STATUS (Single or Multiple)
+    if (action === "refill_status") {
+      if (params.refills) {
+        const rawRefills = String(params.refills).trim();
+        if (!REGEX.ORDER_ID_LIST.test(rawRefills)) {
+          return NextResponse.json({ error: "Invalid refills parameter" }, { status: 400 });
+        }
+        const refillIds = rawRefills
+          .split(",")
+          .map((id) => parseInt(id.trim(), 10))
+          .filter((id) => !isNaN(id));
+
+        const orders = await prisma.order.findMany({
+          where: { id: { in: refillIds }, userId: user.id },
+        });
+
+        const results = refillIds.map((id) => {
+          const found = orders.find((o) => o.id === id);
+          if (!found) {
+            return { refill: id, status: { error: "Refill not found" } };
+          }
+          const statusLabel =
+            found.status === "completed"
+              ? "Completed"
+              : found.status === "cancelled"
+                ? "Rejected"
+                : "In progress";
+          return { refill: id, status: statusLabel };
+        });
+
+        return NextResponse.json(results);
+      }
+
+      const rawRefillId = String(params.refill ?? "").trim();
+      if (!REGEX.POSITIVE_INT.test(rawRefillId)) {
+        return NextResponse.json({ error: "Valid Refill ID is required" }, { status: 400 });
+      }
+      const refillId = parseInt(rawRefillId, 10);
+      const found = await prisma.order.findFirst({
+        where: { id: refillId, userId: user.id },
+      });
+      if (!found) {
+        return NextResponse.json({ error: "Refill not found" }, { status: 400 });
+      }
+      const statusLabel =
+        found.status === "completed"
+          ? "Completed"
+          : found.status === "cancelled"
+            ? "Rejected"
+            : "In progress";
+      return NextResponse.json({ status: statusLabel });
+    }
+
+    // 7. ACTION: CANCEL (Multiple)
+    if (action === "cancel") {
+      const rawOrders = String(params.orders ?? params.order ?? "").trim();
+      if (!REGEX.ORDER_ID_LIST.test(rawOrders)) {
+        return NextResponse.json({ error: "Invalid orders parameter" }, { status: 400 });
+      }
+      const orderIds = rawOrders
+        .split(",")
+        .map((id) => parseInt(id.trim(), 10))
+        .filter((id) => !isNaN(id));
+
+      const orders = await prisma.order.findMany({
+        where: { id: { in: orderIds }, userId: user.id },
+        include: { service: { include: { provider: true } } },
+      });
+
+      const results = [];
+      for (const id of orderIds) {
+        const ord = orders.find((o) => o.id === id);
+        if (!ord) {
+          results.push({ order: id, cancel: { error: "Incorrect order ID" } });
+          continue;
+        }
+        if (ord.status === "completed" || ord.status === "cancelled" || ord.status === "refunded") {
+          results.push({ order: id, cancel: { error: "Order cannot be cancelled" } });
+          continue;
+        }
+        if (ord.providerOrderId && ord.service?.provider) {
+          try {
+            const client = new SMMProviderClient(
+              ord.service.provider.url,
+              ord.service.provider.apiKey,
+              ord.service.provider.username || undefined
+            );
+            await client.requestCancel(ord.providerOrderId);
+          } catch {
+            // proceed with local cancellation/refund
+          }
+        }
+        await prisma.$transaction(async (tx) => {
+          const fresh = await tx.order.findUnique({
+            where: { id: ord.id },
+            include: { user: true },
+          });
+          if (!fresh || fresh.status === "cancelled" || fresh.status === "refunded" || fresh.status === "completed") {
+            return;
+          }
+          await tx.order.update({
+            where: { id: fresh.id },
+            data: { status: "cancelled" },
+          });
+          if (fresh.charge > 0) {
+            await tx.user.update({
+              where: { id: fresh.userId },
+              data: { balance: { increment: fresh.charge } },
+            });
+            await tx.transaction.create({
+              data: {
+                userId: fresh.userId,
+                type: "refund",
+                amount: fresh.charge,
+                balanceBefore: fresh.user.balance,
+                balanceAfter: fresh.user.balance + fresh.charge,
+                description: `API v2 cancel refund for order ${fresh.id}`,
+              },
+            });
+          }
+        });
+        results.push({ order: id, cancel: 1 });
+      }
+
+      return NextResponse.json(results);
     }
 
     return NextResponse.json({ error: "Incorrect request" }, { status: 400 });
