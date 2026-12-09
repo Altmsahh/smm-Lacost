@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import CurrencySwitcher from "@/components/CurrencySwitcher";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import PwaInstallButton from "@/components/pwa/PwaInstallButton";
 
 function Header() {
   return (
@@ -32,6 +33,9 @@ function Header() {
             <CurrencySwitcher compact />
             <LanguageSwitcher />
           </div>
+
+          <PwaInstallButton variant="navbar" className="hidden md:inline-flex" />
+          <PwaInstallButton variant="icon" className="md:hidden" />
 
           <div className="h-5 w-px bg-zinc-800 hidden sm:block" />
 

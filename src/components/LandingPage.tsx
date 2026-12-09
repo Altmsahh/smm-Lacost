@@ -6,6 +6,7 @@ import { Zap, ShieldCheck, Globe, UserPlus, LogIn } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import Header from "@/components/Header/Header";
+import PwaInstallButton from "@/components/pwa/PwaInstallButton";
 
 const features = [
   { icon: Zap, key: "fast" },
@@ -122,6 +123,7 @@ export default function LandingPage() {
               <UserPlus className="h-4 w-4" />
               <span>إنشاء حساب جديد</span>
             </Link>
+            <PwaInstallButton variant="hero" />
           </motion.div>
         </div>
       </section>

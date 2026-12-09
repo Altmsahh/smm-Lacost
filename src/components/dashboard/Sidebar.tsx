@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import PwaInstallButton from "@/components/pwa/PwaInstallButton";
 import {
   LayoutDashboard,
   PlusCircle,
@@ -97,6 +98,14 @@ export default function DashboardSidebar() {
           );
         })}
       </nav>
+
+      {/* Install App Button at Bottom of Sidebar */}
+      <div className="p-3 border-t border-zinc-800/80 bg-zinc-950/80">
+        <PwaInstallButton
+          variant="sidebar"
+          onClickAfter={() => setMobileOpen(false)}
+        />
+      </div>
     </div>
   );
 

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { Cairo } from "next/font/google";
@@ -6,6 +6,7 @@ import { QueryProvider, ThemeProvider, CurrencyProvider } from "@/providers";
 import { rtlLocales, type Locale } from "@/i18n/config";
 import { ToastContainer } from "react-toastify";
 import WhatsAppSupport from "@/components/WhatsAppSupport";
+import { PwaInstallProvider } from "@/components/pwa/PwaInstallProvider";
 import "react-toastify/dist/ReactToastify.css";
 import "./globals.css";
 
@@ -16,7 +17,20 @@ const cairo = Cairo({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#00df82",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "Smm Lacost",
+  },
   title: {
     default: "SMM Lacost | أفضل سيرفر خدمات سوشيال ميديا",
     template: "%s | SMM Lacost",
@@ -82,9 +96,11 @@ export default async function RootLayout({
         <NextIntlClientProvider messages={messages}>
           <ThemeProvider>
             <CurrencyProvider>
-              <ToastContainer />
-              <QueryProvider>{children}</QueryProvider>
-              <WhatsAppSupport />
+              <PwaInstallProvider>
+                <ToastContainer />
+                <QueryProvider>{children}</QueryProvider>
+                <WhatsAppSupport />
+              </PwaInstallProvider>
             </CurrencyProvider>
           </ThemeProvider>
         </NextIntlClientProvider>

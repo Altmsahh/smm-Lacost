@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import CurrencySwitcher from "@/components/CurrencySwitcher";
 import AdminBadgeLink from "@/components/admin/AdminBadgeLink";
+import PwaInstallButton from "@/components/pwa/PwaInstallButton";
 import { authService } from "@/services";
 import { useCurrency } from "@/providers";
 import type { User } from "@/types";
@@ -107,9 +108,11 @@ export default function TopNavbar() {
           )}
         </div>
 
-        {/* Right Desktop: Admin Link (if admin), Currency Switcher & Logout Button */}
+        {/* Right Desktop: Admin Link (if admin), Install App, Currency Switcher & Logout Button */}
         <div className="hidden sm:flex items-center gap-2 sm:gap-3">
           <AdminBadgeLink />
+
+          <PwaInstallButton variant="navbar" />
 
           {/* زر تحويل العملة */}
           <CurrencySwitcher compact />
@@ -200,6 +203,7 @@ export default function TopNavbar() {
           >
             <Bell className="size-3 text-[#00df82]" />
           </Link>
+          <PwaInstallButton variant="icon" />
         </div>
 
         {/* زر تسجيل الخروج */}

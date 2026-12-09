@@ -5,9 +5,14 @@ import { SESSION_COOKIE_NAME, verifySessionToken } from "@/lib/session";
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // السماح بمرور جميع نقاط نهاية الـ API الداخلية (مثل /api/auth/* و /api/admin/* و /api/v2)
+  // السماح بمرور جميع نقاط نهاية الـ API الداخلية وملفات الـ PWA العامة بدون حجب
   // بينما المسار الدقيق /api يُعامل كصفحة محمية تتطلب تسجيل الدخول
-  if (pathname.startsWith("/api/")) {
+  if (
+    pathname.startsWith("/api/") ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/manifest.json" ||
+    pathname === "/sw.js"
+  ) {
     return NextResponse.next();
   }
 
@@ -70,6 +75,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|css|js|woff|woff2|ttf|map|json|txt|xml)).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|css|js|woff|woff2|ttf|map|json|txt|xml|webmanifest)).*)",
   ],
 };
