@@ -4,6 +4,7 @@ import { SMMProviderClient } from "@/lib/provider-api";
 import { REGEX } from "@/lib/validators";
 import { getClientIp } from "@/lib/request-ip";
 import { createOrderWithAtomicBalance } from "@/lib/order-create";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 
 async function parseBody(req: NextRequest): Promise<Record<string, any>> {
   const contentType = req.headers.get("content-type") || "";
@@ -53,6 +54,15 @@ async function parseBody(req: NextRequest): Promise<Record<string, any>> {
 
 export async function POST(req: NextRequest) {
   try {
+    const clientIp = getClientIp(req) || "unknown";
+    const v2Limit = checkRateLimit(`v2:ip:${clientIp}`, {
+      limit: 120,
+      windowMs: 60 * 1000,
+    });
+    if (!v2Limit.allowed) {
+      return rateLimitExceededResponse(v2Limit.retryAfterSeconds, "Rate limit exceeded");
+    }
+
     const params = await parseBody(req);
     const action = params.action ? String(params.action).toLowerCase().trim() : "";
     const key = params.key ? String(params.key).trim() : "";
@@ -88,6 +98,13 @@ export async function POST(req: NextRequest) {
 
     // Require API Key for all remaining actions
     if (!key || !REGEX.API_KEY.test(key)) {
+      const badKeyLimit = checkRateLimit(`v2:badkey:${clientIp}`, {
+        limit: 20,
+        windowMs: 5 * 60 * 1000,
+      });
+      if (!badKeyLimit.allowed) {
+        return rateLimitExceededResponse(badKeyLimit.retryAfterSeconds, "Too many invalid API key attempts");
+      }
       return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
     }
 
@@ -96,6 +113,13 @@ export async function POST(req: NextRequest) {
     });
 
     if (!user) {
+      const badKeyLimit = checkRateLimit(`v2:badkey:${clientIp}`, {
+        limit: 20,
+        windowMs: 5 * 60 * 1000,
+      });
+      if (!badKeyLimit.allowed) {
+        return rateLimitExceededResponse(badKeyLimit.retryAfterSeconds, "Too many invalid API key attempts");
+      }
       return NextResponse.json({ error: "Invalid API key" }, { status: 401 });
     }
 
@@ -485,9 +509,9 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ error: "Incorrect request" }, { status: 400 });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("API v2 error:", error);
-    return NextResponse.json({ error: error?.message || "Internal server error" }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 

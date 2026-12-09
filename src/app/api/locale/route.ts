@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { locales, type Locale } from "@/i18n/config";
 import { REGEX } from "@/lib/validators";
+import { verifySameOriginRequest } from "@/lib/csrf";
 
 export async function POST(request: NextRequest) {
+  const csrfRejection = verifySameOriginRequest(request);
+  if (csrfRejection) return csrfRejection;
+
   try {
     const { locale } = await request.json();
     const cleanLocale = typeof locale === "string" ? locale.trim() : "";

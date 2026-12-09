@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse, type NextRequest } from "next/server";
 import prisma from "./prisma";
+import { verifySameOriginRequest } from "./csrf";
 import {
   SESSION_COOKIE_NAME,
   verifySessionToken,
@@ -106,6 +107,12 @@ export async function authorizeCookieRequest(
   req: NextRequest | Request,
   requiredPermission: CookiePermission
 ): Promise<CookieAuthResult> {
+  // 0) Enforce same-origin CSRF protection on cookie-authenticated mutations
+  const csrfRejection = verifySameOriginRequest(req);
+  if (csrfRejection) {
+    return { authorized: false, response: csrfRejection };
+  }
+
   // 1) Check encrypted cookie exists & is untampered
   const rawSession = getSessionFromRequest(req);
   if (!rawSession) {

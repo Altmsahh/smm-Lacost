@@ -3,6 +3,9 @@ import bcrypt from "bcryptjs";
 import prisma from "@/lib/prisma";
 import { setSessionCookie, getPermissionMaskForRole } from "@/lib/session";
 import { registerSchema } from "@/lib/validators";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { verifySameOriginRequest } from "@/lib/csrf";
+import { getClientIp } from "@/lib/request-ip";
 
 // Helper to check user existence with retry for Neon serverless wakeups
 async function findExistingUserWithRetry(email: string, username: string, retries = 2) {
@@ -49,7 +52,22 @@ async function createUserWithRetry(data: any, retries = 2) {
 }
 
 export async function POST(req: Request) {
+  const csrfRejection = verifySameOriginRequest(req);
+  if (csrfRejection) return csrfRejection;
+
   try {
+    const clientIp = getClientIp(req) || "unknown";
+    const regLimit = checkRateLimit(`register:ip:${clientIp}`, {
+      limit: 5,
+      windowMs: 30 * 60 * 1000,
+    });
+    if (!regLimit.allowed) {
+      return rateLimitExceededResponse(
+        regLimit.retryAfterSeconds,
+        "تم تجاوز عدد محاولات إنشاء الحسابات المسموحة، يرجى المحاولة لاحقاً"
+      );
+    }
+
     const body = await req.json();
     const validation = registerSchema.safeParse(body);
 
@@ -115,13 +133,12 @@ export async function POST(req: Request) {
     setSessionCookie(response, newUser.id, getPermissionMaskForRole("user"));
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Registration error:", error);
-    const msg = error?.message || "حدث خطأ أثناء إنشاء الحساب";
     return NextResponse.json(
       {
         success: false,
-        message: msg,
+        message: "حدث خطأ أثناء إنشاء الحساب، يرجى المحاولة مرة أخرى",
       },
       { status: 500 }
     );

@@ -31,9 +31,9 @@ export async function GET(req: NextRequest) {
     });
 
     return NextResponse.json({ success: true, data: orders });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/orders error:", error);
-    return NextResponse.json({ error: error.message || "Failed to fetch orders" }, { status: 500 });
+    return NextResponse.json({ error: "تعذر جلب الطلبات، يرجى المحاولة لاحقاً" }, { status: 500 });
   }
 }
 
@@ -145,10 +145,10 @@ export async function POST(req: NextRequest) {
         newBalance: debitResult.newBalance,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("POST /api/orders error:", error);
     return NextResponse.json(
-      { error: error?.message || "حدث خطأ أثناء تنفيذ الطلب" },
+      { error: "حدث خطأ أثناء تنفيذ الطلب، يرجى المحاولة لاحقاً" },
       { status: 500 }
     );
   }

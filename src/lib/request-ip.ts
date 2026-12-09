@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
  * Extracts and normalizes the client IP address from reverse-proxy headers.
  * Strips IPv6-mapped IPv4 prefixes and truncates to 45 characters (max IPv6 length).
  */
-export function getClientIp(req: NextRequest): string | null {
+export function getClientIp(req: NextRequest | Request): string | null {
   const forwarded = req.headers.get("x-forwarded-for");
   const raw =
     (forwarded ? forwarded.split(",")[0]?.trim() : null) ||

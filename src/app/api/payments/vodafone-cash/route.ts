@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { vodafoneDepositSchema } from "@/lib/validators";
 import { getUsdToEgpRate } from "@/lib/exchange-rate";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 
 export async function GET(request: NextRequest) {
   try {
@@ -58,8 +59,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ success: true, data: combined });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Failed to load deposits";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    console.error("GET /api/payments/vodafone-cash error:", error);
+    return NextResponse.json({ error: "تعذر جلب سجل الإيداعات" }, { status: 500 });
   }
 }
 
@@ -71,6 +72,16 @@ export async function POST(request: NextRequest) {
     }
 
     const user = auth.user;
+    const depositLimit = checkRateLimit(`deposit:user:${user.id}`, {
+      limit: 10,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!depositLimit.allowed) {
+      return rateLimitExceededResponse(
+        depositLimit.retryAfterSeconds,
+        "تم إرسال عدد كبير من طلبات الإيداع، يرجى الانتظار بضع دقائق"
+      );
+    }
 
     const body = await request.json();
     const validation = vodafoneDepositSchema.safeParse(body);

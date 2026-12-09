@@ -4,6 +4,9 @@ import crypto from "crypto";
 import prisma from "@/lib/prisma";
 import { setSessionCookie, getPermissionMaskForRole } from "@/lib/session";
 import { loginSchema } from "@/lib/validators";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { verifySameOriginRequest } from "@/lib/csrf";
+import { getClientIp } from "@/lib/request-ip";
 
 function hashOtpCode(code: string): string {
   return crypto.createHash("sha256").update(code).digest("hex");
@@ -59,7 +62,22 @@ async function findUserWithRetry(identifier: string, retries = 2) {
 }
 
 export async function POST(req: Request) {
+  const csrfRejection = verifySameOriginRequest(req);
+  if (csrfRejection) return csrfRejection;
+
   try {
+    const clientIp = getClientIp(req) || "unknown";
+    const ipLimit = checkRateLimit(`login:ip:${clientIp}`, {
+      limit: 15,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!ipLimit.allowed) {
+      return rateLimitExceededResponse(
+        ipLimit.retryAfterSeconds,
+        "تم تجاوز عدد محاولات تسجيل الدخول، يرجى الانتظار قليلاً ثم المحاولة مرة أخرى"
+      );
+    }
+
     const body = await req.json();
     const rawIdentifier = (body.email || body.username || "").trim();
     const rawPassword = body.password || "";
@@ -83,6 +101,17 @@ export async function POST(req: Request) {
 
     const identifier = validation.data.email.toLowerCase();
     const password = validation.data.password;
+
+    const idLimit = checkRateLimit(`login:id:${clientIp}:${identifier}`, {
+      limit: 8,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!idLimit.allowed) {
+      return rateLimitExceededResponse(
+        idLimit.retryAfterSeconds,
+        "تم قفل المحاولات مؤقتاً لهذا الحساب، يرجى الانتظار ثم المحاولة مرة أخرى"
+      );
+    }
 
     // Find user by email OR username with auto-retry
     const user = await findUserWithRetry(identifier);
@@ -205,13 +234,12 @@ export async function POST(req: Request) {
     }
 
     return response;
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("Login error:", error);
-    const msg = error?.message || "حدث خطأ أثناء تسجيل الدخول";
     return NextResponse.json(
       {
         success: false,
-        message: msg,
+        message: "حدث خطأ أثناء تسجيل الدخول، يرجى المحاولة مرة أخرى",
       },
       { status: 500 }
     );

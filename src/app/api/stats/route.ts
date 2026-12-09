@@ -48,10 +48,10 @@ export async function GET(req: NextRequest) {
         userTotalOrders,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error("GET /api/stats error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch stats" },
+      { error: "تعذر جلب الإحصائيات" },
       { status: 500 }
     );
   }
