@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SMMProviderClient } from "@/lib/provider-api";
 import { authorizeCookieRequest } from "@/lib/server-session";
-import { REGEX } from "@/lib/validators";
+import { httpsProviderUrlSchema, REGEX } from "@/lib/validators";
+import { SSRFProtectionError } from "@/lib/ssrf-guard";
 
 export async function POST(request: NextRequest) {
   try {
@@ -34,14 +35,22 @@ export async function POST(request: NextRequest) {
       targetUsername = provider.username;
     }
 
-    if (!targetUrl || !targetApiKey || !REGEX.HTTP_URL.test(targetUrl) || !REGEX.API_KEY.test(targetApiKey)) {
+    if (!targetUrl || !targetApiKey || !REGEX.API_KEY.test(targetApiKey)) {
       return NextResponse.json(
         { error: "يرجى إدخال رابط مزود صحيح ومفتاح API صالح" },
         { status: 400 }
       );
     }
 
-    const client = new SMMProviderClient(targetUrl, targetApiKey, targetUsername);
+    const urlCheck = httpsProviderUrlSchema.safeParse(targetUrl);
+    if (!urlCheck.success) {
+      return NextResponse.json(
+        { error: urlCheck.error.issues[0]?.message || "رابط المزود غير صالح" },
+        { status: 400 }
+      );
+    }
+
+    const client = new SMMProviderClient(urlCheck.data, targetApiKey, targetUsername);
     const balanceInfo = await client.getBalance();
 
     // If providerId provided, save updated balance to DB
@@ -61,9 +70,12 @@ export async function POST(request: NextRequest) {
       data: balanceInfo,
     });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "فشل الاتصال بسيرفر المزود";
+    if (error instanceof SSRFProtectionError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    console.error("POST /api/providers/balance error:", error);
     return NextResponse.json(
-      { error: `فشل الاتصال بالمزود: ${msg}` },
+      { error: "فشل الاتصال بسيرفر المزود" },
       { status: 500 }
     );
   }

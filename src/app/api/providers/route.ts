@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { providerSchema, REGEX } from "@/lib/validators";
+import { assertSafeProviderUrl, SSRFProtectionError } from "@/lib/ssrf-guard";
 
 // GET all providers
 export async function GET(request: NextRequest) {
@@ -56,6 +57,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { id, name, url, apiKey, username } = validation.data;
+    const safeUrl = await assertSafeProviderUrl(url);
 
     let provider;
     if (id) {
@@ -63,7 +65,7 @@ export async function POST(request: NextRequest) {
         where: { id: Number(id) },
         data: {
           name,
-          url,
+          url: safeUrl,
           apiKey,
           username: username || null,
         },
@@ -72,7 +74,7 @@ export async function POST(request: NextRequest) {
       provider = await prisma.provider.create({
         data: {
           name,
-          url,
+          url: safeUrl,
           apiKey,
           username: username || null,
         },
@@ -85,6 +87,9 @@ export async function POST(request: NextRequest) {
       data: provider,
     });
   } catch (error) {
+    if (error instanceof SSRFProtectionError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("POST /api/providers error:", error);
     return NextResponse.json({ error: "فشل في حفظ المزود" }, { status: 500 });
   }

@@ -710,7 +710,7 @@ export default function ApiAndProvidersPage() {
                     type="url"
                     value={url}
                     onChange={(e) => setUrl(e.target.value.replace(/\s+/g, ""))}
-                    pattern="https?://.+"
+                    pattern="https://.+"
                     maxLength={500}
                     placeholder="https://lacost-smm.com/api/v2"
                     dir="ltr"
@@ -718,7 +718,7 @@ export default function ApiAndProvidersPage() {
                     required
                   />
                   <p className="text-[11px] text-gray-500 mt-1">
-                    عادة يكون الرابط بصيغة: <code className="text-gray-300">https://domain.com/api/v2</code>
+                    يجب أن يبدأ الرابط بـ <code className="text-gray-300">https://</code> ولا يُسمح بالعناوين المحلية أو الشبكات الخاصة.
                   </p>
                 </div>
 

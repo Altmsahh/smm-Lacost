@@ -91,6 +91,56 @@ export const httpUrlSchema = z
     "يرجى إدخال رابط صحيح يبدأ بـ http:// أو https://"
   );
 
+function isClientSafePublicHttpsUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:") return false;
+    if (parsed.username || parsed.password) return false;
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
+    if (
+      !host ||
+      host === "localhost" ||
+      host === "localhost.localdomain" ||
+      host.endsWith(".localhost") ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      host.endsWith(".arpa") ||
+      host === "metadata" ||
+      host === "metadata.google.internal" ||
+      host === "169.254.169.254" ||
+      host === "100.100.100.200" ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
+      host === "::" ||
+      host.startsWith("127.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      host.startsWith("169.254.") ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
+      host.startsWith("fc") ||
+      host.startsWith("fd") ||
+      host.startsWith("fe80") ||
+      host.includes("::ffff:")
+    ) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const httpsProviderUrlSchema = z
+  .string()
+  .trim()
+  .min(1, "رابط المزود مطلوب")
+  .max(500, "الرابط طويل جداً")
+  .refine(
+    isClientSafePublicHttpsUrl,
+    "يجب أن يبدأ رابط المزود بـ https:// وألا يكون عنواناً محلياً أو شبكة خاصة"
+  );
+
 export const egyptPhoneSchema = z
   .string()
   .trim()
@@ -164,7 +214,7 @@ export const providerSchema = z.object({
       REGEX.PROVIDER_NAME,
       "اسم المزود يجب أن يكون بين 2 و 60 حرفاً بدون رموز خاصة"
     ),
-  url: httpUrlSchema,
+  url: httpsProviderUrlSchema,
   apiKey: z
     .string()
     .trim()

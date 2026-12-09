@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { SMMProviderClient, RemoteService } from "@/lib/provider-api";
 import { authorizeCookieRequest } from "@/lib/server-session";
-import { REGEX } from "@/lib/validators";
+import { httpsProviderUrlSchema, REGEX } from "@/lib/validators";
+import { SSRFProtectionError } from "@/lib/ssrf-guard";
 
 function slugify(text: string): string {
   return text
@@ -63,14 +64,22 @@ export async function POST(request: NextRequest) {
       targetUsername = dbProvider.username;
     }
 
-    if (!targetUrl || !targetApiKey || !REGEX.HTTP_URL.test(targetUrl) || !REGEX.API_KEY.test(targetApiKey)) {
+    if (!targetUrl || !targetApiKey || !REGEX.API_KEY.test(targetApiKey)) {
       return NextResponse.json(
         { error: "يرجى تحديد رابط مزود صحيح ومفتاح API صالح" },
         { status: 400 }
       );
     }
 
-    const client = new SMMProviderClient(targetUrl, targetApiKey, targetUsername);
+    const urlCheck = httpsProviderUrlSchema.safeParse(targetUrl);
+    if (!urlCheck.success) {
+      return NextResponse.json(
+        { error: urlCheck.error.issues[0]?.message || "رابط المزود غير صالح" },
+        { status: 400 }
+      );
+    }
+
+    const client = new SMMProviderClient(urlCheck.data, targetApiKey, targetUsername);
     const remoteServices = await client.getServices();
 
     if (!remoteServices || remoteServices.length === 0) {
@@ -224,8 +233,10 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error: unknown) {
+    if (error instanceof SSRFProtectionError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("POST /api/providers/sync error:", error);
-    const msg = error instanceof Error ? error.message : "فشل سحب الخدمات من المزود";
-    return NextResponse.json({ error: msg }, { status: 500 });
+    return NextResponse.json({ error: "فشل سحب الخدمات من المزود" }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
-import axios from "axios";
+import axios, { type AxiosRequestConfig } from "axios";
+import { resolveAndPinProviderHost } from "@/lib/ssrf-guard";
 
 export interface RemoteService {
   service: number | string;
@@ -20,6 +21,10 @@ export interface RemoteBalanceResponse {
   currency?: string;
   error?: string;
 }
+
+const DEFAULT_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
+};
 
 export class SMMProviderClient {
   private url: string;
@@ -44,20 +49,46 @@ export class SMMProviderClient {
     return params;
   }
 
-  async getBalance(): Promise<{ balance: number; currency: string }> {
-    const params = this.buildParams("balance");
+  private buildFormBody(params: Record<string, string | number>): URLSearchParams {
     const formData = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
+    return formData;
+  }
 
-    const response = await axios.post<RemoteBalanceResponse>(this.url, formData, {
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-      },
+  /**
+   * Executes an outbound provider request with fresh DNS resolution, private-IP blocking,
+   * socket IP pinning (anti-DNS-rebinding), HTTPS enforcement, and disabled redirects.
+   */
+  private async safeRequest<T = unknown>(
+    config: Omit<AxiosRequestConfig, "url" | "httpsAgent" | "maxRedirects">
+  ): Promise<T> {
+    const { parsedUrl, httpsAgent } = await resolveAndPinProviderHost(this.url);
+    try {
+      const response = await axios.request<T>({
+        ...config,
+        url: parsedUrl.toString(),
+        httpsAgent,
+        maxRedirects: 0,
+        headers: {
+          ...DEFAULT_HEADERS,
+          ...config.headers,
+        },
+      });
+      return response.data;
+    } finally {
+      httpsAgent.destroy();
+    }
+  }
+
+  async getBalance(): Promise<{ balance: number; currency: string }> {
+    const formData = this.buildFormBody(this.buildParams("balance"));
+    const data = await this.safeRequest<RemoteBalanceResponse>({
+      method: "POST",
+      data: formData,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       timeout: 15000,
     });
 
-    const data = response.data;
     if (typeof data === "object" && data !== null) {
       if (data.error) {
         throw new Error(data.error);
@@ -74,43 +105,35 @@ export class SMMProviderClient {
 
   async getServices(): Promise<RemoteService[]> {
     const params = this.buildParams("services");
-    const formData = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
+    const formData = this.buildFormBody(params);
 
     let rawData: unknown = null;
 
     // 1. Try POST with form-urlencoded (Standard for 95% of SMM panels)
     try {
-      const response = await axios.post(this.url, formData, {
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-        },
+      rawData = await this.safeRequest({
+        method: "POST",
+        data: formData,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
         timeout: 30000,
       });
-      rawData = response.data;
     } catch (formError) {
       // 2. Fallback: Try POST with JSON
       try {
-        const responseJson = await axios.post(this.url, params, {
-          headers: {
-            "Content-Type": "application/json",
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-          },
+        rawData = await this.safeRequest({
+          method: "POST",
+          data: params,
+          headers: { "Content-Type": "application/json" },
           timeout: 30000,
         });
-        rawData = responseJson.data;
-      } catch (jsonError) {
+      } catch {
         // 3. Fallback: Try GET with query params
         try {
-          const responseGet = await axios.get(this.url, {
+          rawData = await this.safeRequest({
+            method: "GET",
             params,
-            headers: {
-              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-            },
             timeout: 30000,
           });
-          rawData = responseGet.data;
         } catch {
           throw formError;
         }
@@ -155,26 +178,23 @@ export class SMMProviderClient {
     runs?: number;
     interval?: number;
   }): Promise<{ order: number }> {
-    const params = this.buildParams("add", {
-      service: data.service,
-      link: data.link,
-      quantity: data.quantity,
-      ...(data.runs ? { runs: data.runs } : {}),
-      ...(data.interval ? { interval: data.interval } : {}),
-    });
+    const formData = this.buildFormBody(
+      this.buildParams("add", {
+        service: data.service,
+        link: data.link,
+        quantity: data.quantity,
+        ...(data.runs ? { runs: data.runs } : {}),
+        ...(data.interval ? { interval: data.interval } : {}),
+      })
+    );
 
-    const formData = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
-
-    const response = await axios.post(this.url, formData, {
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-      },
+    const resData = await this.safeRequest<{ order?: number | string; error?: string }>({
+      method: "POST",
+      data: formData,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       timeout: 30000,
     });
 
-    const resData = response.data;
     if (resData && typeof resData === "object") {
       if (resData.error) {
         throw new Error(resData.error);
@@ -193,50 +213,42 @@ export class SMMProviderClient {
     remains?: string;
     currency?: string;
   }> {
-    const params = this.buildParams("status", { order: orderId });
-    const formData = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
-
-    const response = await axios.post(this.url, formData, {
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-      },
+    const formData = this.buildFormBody(
+      this.buildParams("status", { order: orderId })
+    );
+    return this.safeRequest({
+      method: "POST",
+      data: formData,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       timeout: 15000,
     });
-
-    return response.data;
   }
 
-  async requestRefill(orderId: number | string): Promise<{ refill?: number | string; error?: string }> {
-    const params = this.buildParams("refill", { order: orderId });
-    const formData = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
-
-    const response = await axios.post(this.url, formData, {
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-      },
+  async requestRefill(
+    orderId: number | string
+  ): Promise<{ refill?: number | string; error?: string }> {
+    const formData = this.buildFormBody(
+      this.buildParams("refill", { order: orderId })
+    );
+    return this.safeRequest({
+      method: "POST",
+      data: formData,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       timeout: 15000,
     });
-
-    return response.data;
   }
 
-  async requestCancel(orderId: number | string): Promise<{ cancel?: number | string | boolean; error?: string }> {
-    const params = this.buildParams("cancel", { orders: String(orderId) });
-    const formData = new URLSearchParams();
-    Object.entries(params).forEach(([k, v]) => formData.append(k, String(v)));
-
-    const response = await axios.post(this.url, formData, {
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Lacost-SMM-Panel/1.0",
-      },
+  async requestCancel(
+    orderId: number | string
+  ): Promise<{ cancel?: number | string | boolean; error?: string }> {
+    const formData = this.buildFormBody(
+      this.buildParams("cancel", { orders: String(orderId) })
+    );
+    return this.safeRequest({
+      method: "POST",
+      data: formData,
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       timeout: 15000,
     });
-
-    return response.data;
   }
 }
