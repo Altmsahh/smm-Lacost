@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     // 1. ACTION: SERVICES (Public list or authenticated)
     if (action === "services") {
       const services = await prisma.service.findMany({
-        where: { isActive: true },
+        where: { isActive: true, isHidden: false },
         include: { category: true },
         orderBy: { id: "asc" },
       });

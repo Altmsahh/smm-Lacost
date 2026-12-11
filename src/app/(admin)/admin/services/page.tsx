@@ -14,6 +14,12 @@ import {
   FolderPlus,
   ArrowDownToLine,
   X,
+  ChevronDown,
+  Pencil,
+  FileText,
+  EyeOff,
+  Ban,
+  Copy,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -37,7 +43,9 @@ type ActiveModal =
   | "add_service"
   | "add_subscription"
   | "create_category"
-  | "import_services";
+  | "import_services"
+  | "edit_service"
+  | "edit_description";
 
 interface CategoryOption {
   id: number;
@@ -55,11 +63,15 @@ interface ProviderOption {
 interface AdminService {
   id: number;
   name: string;
+  description?: string | null;
+  categoryId?: number;
+  providerId?: number | null;
   rate: number;
   minQuantity: number;
   maxQuantity: number;
   type: string;
   isActive: boolean;
+  isHidden?: boolean;
   providerServiceId?: number | null;
   category?: { id: number; name: string };
   provider?: { id: number; name: string } | null;
@@ -120,12 +132,19 @@ export default function AdminServicesPage() {
   const [edits, setEdits] = useState<Record<number, { rate: string; min: string; max: string }>>({});
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
-  // Navbar modal states
+  // Navbar / Action modal states
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [modalSubmitting, setModalSubmitting] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [editingServiceId, setEditingServiceId] = useState<number | null>(null);
+  const [openActionMenu, setOpenActionMenu] = useState<{
+    serviceId: number;
+    top: number;
+    left: number;
+    openUp: boolean;
+  } | null>(null);
 
-  // Add Service / Subscription form state
+  // Add / Edit Service & Subscription form state
   const [svcName, setSvcName] = useState("");
   const [svcCategoryId, setSvcCategoryId] = useState("");
   const [svcType, setSvcType] = useState("default");
@@ -135,6 +154,8 @@ export default function AdminServicesPage() {
   const [svcDescription, setSvcDescription] = useState("");
   const [svcProviderId, setSvcProviderId] = useState("");
   const [svcExternalId, setSvcExternalId] = useState("");
+  const [svcIsActive, setSvcIsActive] = useState(true);
+  const [svcIsHidden, setSvcIsHidden] = useState(false);
 
   // Create Category form state
   const [catName, setCatName] = useState("");
@@ -201,6 +222,60 @@ export default function AdminServicesPage() {
     loadServices(search, searchBy, categoryFilter, typeFilter, providerFilter, rateFilter, statusFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categoryFilter, typeFilter, providerFilter, rateFilter, statusFilter]);
+
+  useEffect(() => {
+    if (!openActionMenu) return;
+
+    const handleClose = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target?.closest("[data-service-action-menu]") ||
+        target?.closest("[data-service-action-trigger]")
+      ) {
+        return;
+      }
+      setOpenActionMenu(null);
+    };
+
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenActionMenu(null);
+    };
+
+    const handleScroll = () => setOpenActionMenu(null);
+
+    document.addEventListener("mousedown", handleClose);
+    document.addEventListener("keydown", handleEsc);
+    window.addEventListener("scroll", handleScroll, true);
+    return () => {
+      document.removeEventListener("mousedown", handleClose);
+      document.removeEventListener("keydown", handleEsc);
+      window.removeEventListener("scroll", handleScroll, true);
+    };
+  }, [openActionMenu]);
+
+  const toggleActionMenu = (
+    serviceId: number,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    if (openActionMenu?.serviceId === serviceId) {
+      setOpenActionMenu(null);
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const menuWidth = 212;
+    const menuEstimatedHeight = 250;
+    const openUp =
+      window.innerHeight - rect.bottom < menuEstimatedHeight &&
+      rect.top > menuEstimatedHeight;
+    const left = Math.max(
+      12,
+      Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 12)
+    );
+    const top = openUp ? rect.top - 6 : rect.bottom + 6;
+
+    setOpenActionMenu({ serviceId, top, left, openUp });
+  };
 
   const allVisibleSelected =
     services.length > 0 && services.every((s) => selectedIds.includes(s.id));
@@ -279,7 +354,19 @@ export default function AdminServicesPage() {
 
   const updateService = async (
     serviceId: number,
-    patch: { isActive?: boolean; rate?: number; minQuantity?: number; maxQuantity?: number }
+    patch: {
+      isActive?: boolean;
+      isHidden?: boolean;
+      rate?: number;
+      minQuantity?: number;
+      maxQuantity?: number;
+      name?: string;
+      description?: string | null;
+      categoryId?: number;
+      providerId?: number | null;
+      providerServiceId?: number | null;
+      type?: string;
+    }
   ) => {
     setBusyId(serviceId);
     setFeedback(null);
@@ -298,6 +385,182 @@ export default function AdminServicesPage() {
         setServices((prev) =>
           prev.map((s) => (s.id === serviceId ? { ...s, ...json.data } : s))
         );
+      }
+    } catch {
+      setFeedback({ type: "err", text: "Server connection error" });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const openEditServiceModal = (svc: AdminService) => {
+    setOpenActionMenu(null);
+    setModalError(null);
+    setEditingServiceId(svc.id);
+    setSvcName(svc.name);
+    setSvcCategoryId(
+      String(svc.categoryId ?? svc.category?.id ?? categories[0]?.id ?? "")
+    );
+    setSvcType((svc.type || "default").toLowerCase());
+    setSvcRate(String(svc.rate));
+    setSvcMin(String(svc.minQuantity));
+    setSvcMax(String(svc.maxQuantity));
+    setSvcDescription(svc.description || "");
+    setSvcProviderId(
+      svc.providerId
+        ? String(svc.providerId)
+        : svc.provider?.id
+          ? String(svc.provider.id)
+          : ""
+    );
+    setSvcExternalId(svc.providerServiceId ? String(svc.providerServiceId) : "");
+    setSvcIsActive(svc.isActive);
+    setSvcIsHidden(Boolean(svc.isHidden));
+    setActiveModal("edit_service");
+  };
+
+  const openEditDescriptionModal = (svc: AdminService) => {
+    setOpenActionMenu(null);
+    setModalError(null);
+    setEditingServiceId(svc.id);
+    setSvcName(svc.name);
+    setSvcDescription(svc.description || "");
+    setActiveModal("edit_description");
+  };
+
+  const handleEditService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingServiceId) return;
+    setModalError(null);
+
+    if (!svcCategoryId || !REGEX.POSITIVE_INT.test(svcCategoryId)) {
+      setModalError("Please select a valid category");
+      return;
+    }
+
+    const rateNum = Number(svcRate);
+    const minNum = Number(svcMin);
+    const maxNum = Number(svcMax);
+    if (!svcName.trim() || svcName.trim().length < 2) {
+      setModalError("Service name must be at least 2 characters");
+      return;
+    }
+    if (isNaN(rateNum) || rateNum < 0.0001) {
+      setModalError("Please enter a valid rate");
+      return;
+    }
+    if (
+      !REGEX.POSITIVE_INT.test(svcMin) ||
+      !REGEX.POSITIVE_INT.test(svcMax) ||
+      minNum > maxNum
+    ) {
+      setModalError("Please enter valid min/max quantities (min <= max)");
+      return;
+    }
+
+    setModalSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/services", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceId: editingServiceId,
+          name: svcName.trim(),
+          categoryId: Number(svcCategoryId),
+          type: svcType,
+          rate: rateNum,
+          minQuantity: minNum,
+          maxQuantity: maxNum,
+          description: svcDescription.trim() || null,
+          providerId: svcProviderId ? Number(svcProviderId) : null,
+          providerServiceId: svcExternalId.trim()
+            ? Number(svcExternalId.trim())
+            : null,
+          isActive: svcIsActive,
+          isHidden: svcIsHidden,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setModalError(json.error || "Failed to update service");
+      } else {
+        setEdits((prev) => {
+          const next = { ...prev };
+          delete next[editingServiceId];
+          return next;
+        });
+        setActiveModal(null);
+        setEditingServiceId(null);
+        setFeedback({ type: "ok", text: `Service ${editingServiceId} updated successfully` });
+        await loadServices();
+      }
+    } catch {
+      setModalError("Server connection error");
+    } finally {
+      setModalSubmitting(false);
+    }
+  };
+
+  const handleEditDescription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingServiceId) return;
+    setModalError(null);
+    setModalSubmitting(true);
+    try {
+      const res = await fetch("/api/admin/services", {
+        method: "PATCH",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceId: editingServiceId,
+          description: svcDescription.trim() || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setModalError(json.error || "Failed to update description");
+      } else {
+        setServices((prev) =>
+          prev.map((s) => (s.id === editingServiceId ? { ...s, ...json.data } : s))
+        );
+        setActiveModal(null);
+        setEditingServiceId(null);
+        setFeedback({
+          type: "ok",
+          text: `Service ${editingServiceId} description updated`,
+        });
+      }
+    } catch {
+      setModalError("Server connection error");
+    } finally {
+      setModalSubmitting(false);
+    }
+  };
+
+  const handleDuplicateService = async (svc: AdminService) => {
+    setOpenActionMenu(null);
+    setBusyId(svc.id);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/services", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "duplicate_service",
+          serviceId: svc.id,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setFeedback({ type: "err", text: json.error || "Failed to duplicate service" });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: json.message || `Service ${svc.id} duplicated successfully`,
+        });
+        await loadServices();
       }
     } catch {
       setFeedback({ type: "err", text: "Server connection error" });
@@ -821,6 +1084,9 @@ export default function AdminServicesPage() {
                     <option value="active" className="bg-zinc-950 text-white">
                       Active
                     </option>
+                    <option value="hidden" className="bg-zinc-950 text-white">
+                      Hidden
+                    </option>
                     <option value="disabled" className="bg-zinc-950 text-white">
                       Disabled
                     </option>
@@ -880,11 +1146,44 @@ export default function AdminServicesPage() {
                         )}
                       </td>
 
-                      {/* 3. Services */}
-                      <td className="p-3.5 max-w-xs">
-                        <div className="font-bold text-white truncate">{svc.name}</div>
-                        <div className="text-[11px] text-gray-400">
-                          {svc.category?.name} • {svc._count?.orders ?? 0} orders
+                      {/* 3. Services + Action Menu */}
+                      <td className="p-3.5 max-w-md">
+                        <div className="flex items-center justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-bold text-white truncate">{svc.name}</span>
+                              {svc.isHidden && (
+                                <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-amber-300 text-[10px] font-bold">
+                                  Hidden
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-gray-400 truncate">
+                              {svc.category?.name} • {svc._count?.orders ?? 0} orders
+                              {svc.description ? " • Has description" : ""}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            data-service-action-trigger
+                            disabled={busy}
+                            onClick={(e) => toggleActionMenu(svc.id, e)}
+                            className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                              openActionMenu?.serviceId === svc.id
+                                ? "bg-emerald-950/60 border-[#00df82]/60 text-[#00df82]"
+                                : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-gray-200 hover:text-white"
+                            }`}
+                          >
+                            <span>Action</span>
+                            <ChevronDown
+                              className={`size-3.5 transition-transform ${
+                                openActionMenu?.serviceId === svc.id
+                                  ? "rotate-180 text-[#00df82]"
+                                  : "text-gray-400"
+                              }`}
+                            />
+                          </button>
                         </div>
                       </td>
 
@@ -965,12 +1264,14 @@ export default function AdminServicesPage() {
                             disabled={busy}
                             onClick={() => updateService(svc.id, { isActive: !svc.isActive })}
                             className={`px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer ${
-                              svc.isActive
-                                ? "bg-emerald-950/60 border-[#00df82]/40 text-[#00df82]"
-                                : "bg-red-950/50 border-red-800/50 text-red-300"
+                              !svc.isActive
+                                ? "bg-red-950/50 border-red-800/50 text-red-300"
+                                : svc.isHidden
+                                  ? "bg-amber-950/60 border-amber-700/50 text-amber-300"
+                                  : "bg-emerald-950/60 border-[#00df82]/40 text-[#00df82]"
                             }`}
                           >
-                            {svc.isActive ? "Active" : "Disabled"}
+                            {!svc.isActive ? "Disabled" : svc.isHidden ? "Hidden" : "Active"}
                           </button>
 
                           <button
@@ -998,40 +1299,156 @@ export default function AdminServicesPage() {
         </div>
       </div>
 
-      {/* Action Dialogs: Add Service, Add Subscription, Create Category, Import Services */}
+      {/* Row Action Dropdown Menu (Fixed Viewport Position to Avoid Table Clipping) */}
+      {openActionMenu && (() => {
+        const targetSvc = services.find((s) => s.id === openActionMenu.serviceId);
+        if (!targetSvc) return null;
+        return (
+          <div
+            data-service-action-menu
+            style={{
+              top: `${openActionMenu.top}px`,
+              left: `${openActionMenu.left}px`,
+            }}
+            className={`fixed z-50 w-52 rounded-xl border border-zinc-800 bg-zinc-950/95 backdrop-blur-xl p-1.5 shadow-2xl shadow-black/80 text-xs ${
+              openActionMenu.openUp ? "-translate-y-full" : ""
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => openEditServiceModal(targetSvc)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-semibold text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left"
+            >
+              <Pencil className="size-3.5 text-[#00df82]" />
+              <span>Edit service</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openEditDescriptionModal(targetSvc)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-semibold text-gray-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer text-left"
+            >
+              <FileText className="size-3.5 text-sky-400" />
+              <span>Edit description</span>
+            </button>
+
+            <div className="my-1 h-px bg-zinc-800" />
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpenActionMenu(null);
+                updateService(targetSvc.id, { isActive: true, isHidden: false });
+              }}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg font-semibold text-[#00df82] hover:bg-emerald-950/50 transition-colors cursor-pointer text-left"
+            >
+              <span className="flex items-center gap-2.5">
+                <CheckCircle2 className="size-3.5" />
+                <span>Enable service</span>
+              </span>
+              {targetSvc.isActive && !targetSvc.isHidden && (
+                <span className="size-1.5 rounded-full bg-[#00df82]" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpenActionMenu(null);
+                updateService(targetSvc.id, { isHidden: true });
+              }}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg font-semibold text-amber-300 hover:bg-amber-950/40 transition-colors cursor-pointer text-left"
+            >
+              <span className="flex items-center gap-2.5">
+                <EyeOff className="size-3.5" />
+                <span>Hide service</span>
+              </span>
+              {targetSvc.isHidden && (
+                <span className="size-1.5 rounded-full bg-amber-400" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setOpenActionMenu(null);
+                updateService(targetSvc.id, { isActive: false });
+              }}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg font-semibold text-red-300 hover:bg-red-950/40 transition-colors cursor-pointer text-left"
+            >
+              <span className="flex items-center gap-2.5">
+                <Ban className="size-3.5" />
+                <span>Disable service</span>
+              </span>
+              {!targetSvc.isActive && (
+                <span className="size-1.5 rounded-full bg-red-400" />
+              )}
+            </button>
+
+            <div className="my-1 h-px bg-zinc-800" />
+
+            <button
+              type="button"
+              onClick={() => handleDuplicateService(targetSvc)}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg font-semibold text-gray-200 hover:bg-zinc-900 hover:text-[#00df82] transition-colors cursor-pointer text-left"
+            >
+              <Copy className="size-3.5 text-gray-400" />
+              <span>Duplicate</span>
+            </button>
+          </div>
+        );
+      })()}
+
+      {/* Action Dialogs: Add/Edit Service, Edit Description, Subscription, Category, Import */}
       <Dialog
         open={Boolean(activeModal)}
         onOpenChange={(open) => {
           if (!open && !modalSubmitting) {
             setActiveModal(null);
+            setEditingServiceId(null);
             setModalError(null);
           }
         }}
       >
         <DialogContent className="max-w-lg bg-zinc-950 border-zinc-800 p-6 rounded-2xl text-white">
-          {(activeModal === "add_service" || activeModal === "add_subscription") && (
+          {(activeModal === "add_service" ||
+            activeModal === "add_subscription" ||
+            activeModal === "edit_service") && (
             <>
               <DialogHeader className="text-left sm:text-left">
                 <DialogTitle className="flex items-center gap-2 text-lg font-extrabold">
-                  {activeModal === "add_subscription" ? (
+                  {activeModal === "edit_service" ? (
+                    <Pencil className="size-5 text-[#00df82]" />
+                  ) : activeModal === "add_subscription" ? (
                     <Repeat className="size-5 text-[#00df82]" />
                   ) : (
                     <Plus className="size-5 text-[#00df82]" />
                   )}
                   <span>
-                    {activeModal === "add_subscription"
-                      ? "Add New Subscription"
-                      : "Add New Service"}
+                    {activeModal === "edit_service"
+                      ? `Edit Service #${editingServiceId}`
+                      : activeModal === "add_subscription"
+                        ? "Add New Subscription"
+                        : "Add New Service"}
                   </span>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-gray-400">
-                  {activeModal === "add_subscription"
-                    ? "Create an auto-recurring subscription service under a category."
-                    : "Create a new service directly in your panel catalog."}
+                  {activeModal === "edit_service"
+                    ? "Update service details, category, pricing, limits, and visibility."
+                    : activeModal === "add_subscription"
+                      ? "Create an auto-recurring subscription service under a category."
+                      : "Create a new service directly in your panel catalog."}
                 </DialogDescription>
               </DialogHeader>
 
-              <form onSubmit={handleCreateServiceOrSub} className="space-y-3.5 pt-2">
+              <form
+                onSubmit={
+                  activeModal === "edit_service"
+                    ? handleEditService
+                    : handleCreateServiceOrSub
+                }
+                className="space-y-3.5 pt-2"
+              >
                 <div>
                   <label className="block text-xs font-semibold text-gray-300 mb-1">
                     {activeModal === "add_subscription" ? "Subscription Name *" : "Service Name *"}
@@ -1091,7 +1508,7 @@ export default function AdminServicesPage() {
                   </div>
                 </div>
 
-                {activeModal === "add_service" && (
+                {(activeModal === "add_service" || activeModal === "edit_service") && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-300 mb-1">
                       Service Type *
@@ -1106,6 +1523,9 @@ export default function AdminServicesPage() {
                           {opt.label}
                         </option>
                       ))}
+                      {activeModal === "edit_service" && (
+                        <option value="subscriptions">Subscription</option>
+                      )}
                     </select>
                   </div>
                 )}
@@ -1190,6 +1610,29 @@ export default function AdminServicesPage() {
                   />
                 </div>
 
+                {activeModal === "edit_service" && (
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-xs font-semibold text-gray-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={svcIsActive}
+                        onChange={(e) => setSvcIsActive(e.target.checked)}
+                        className="size-4 rounded border-zinc-700 bg-zinc-950 accent-[#00df82] cursor-pointer"
+                      />
+                      <span>Enabled (Active)</span>
+                    </label>
+                    <label className="flex items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3 py-2 text-xs font-semibold text-amber-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={svcIsHidden}
+                        onChange={(e) => setSvcIsHidden(e.target.checked)}
+                        className="size-4 rounded border-zinc-700 bg-zinc-950 accent-amber-400 cursor-pointer"
+                      />
+                      <span>Hidden from Users</span>
+                    </label>
+                  </div>
+                )}
+
                 {modalError && (
                   <div className="p-2.5 rounded-xl bg-red-950/50 border border-red-800 text-red-300 text-xs flex items-center gap-2">
                     <AlertCircle className="size-4 shrink-0" />
@@ -1202,7 +1645,10 @@ export default function AdminServicesPage() {
                     type="button"
                     variant="outline"
                     disabled={modalSubmitting}
-                    onClick={() => setActiveModal(null)}
+                    onClick={() => {
+                      setActiveModal(null);
+                      setEditingServiceId(null);
+                    }}
                     className="border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-gray-300 rounded-xl cursor-pointer"
                   >
                     Cancel
@@ -1212,7 +1658,74 @@ export default function AdminServicesPage() {
                     disabled={modalSubmitting}
                     className="bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold rounded-xl cursor-pointer"
                   >
-                    {modalSubmitting ? "Saving..." : "Create"}
+                    {modalSubmitting
+                      ? "Saving..."
+                      : activeModal === "edit_service"
+                        ? "Save Changes"
+                        : "Create"}
+                  </Button>
+                </div>
+              </form>
+            </>
+          )}
+
+          {activeModal === "edit_description" && (
+            <>
+              <DialogHeader className="text-left sm:text-left">
+                <DialogTitle className="flex items-center gap-2 text-lg font-extrabold">
+                  <FileText className="size-5 text-sky-400" />
+                  <span>Edit Description #{editingServiceId}</span>
+                </DialogTitle>
+                <DialogDescription className="text-xs text-gray-400 truncate">
+                  {svcName}
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleEditDescription} className="space-y-3.5 pt-2">
+                <div>
+                  <label className="block text-xs font-semibold text-gray-300 mb-1.5">
+                    Service Description
+                  </label>
+                  <textarea
+                    rows={5}
+                    value={svcDescription}
+                    onChange={(e) => setSvcDescription(e.target.value)}
+                    maxLength={1000}
+                    placeholder="Speed, start time, guarantee, refill policy, and notes..."
+                    className="w-full p-3 rounded-xl border border-zinc-700 bg-zinc-900 text-xs sm:text-sm text-white placeholder:text-gray-500 focus:outline-none focus:border-[#00df82]"
+                  />
+                  <div className="mt-1 flex items-center justify-between text-[11px] text-gray-500">
+                    <span>Shown to users on the New Order & Services pages</span>
+                    <span>{svcDescription.length}/1000</span>
+                  </div>
+                </div>
+
+                {modalError && (
+                  <div className="p-2.5 rounded-xl bg-red-950/50 border border-red-800 text-red-300 text-xs flex items-center gap-2">
+                    <AlertCircle className="size-4 shrink-0" />
+                    <span>{modalError}</span>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={modalSubmitting}
+                    onClick={() => {
+                      setActiveModal(null);
+                      setEditingServiceId(null);
+                    }}
+                    className="border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-gray-300 rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={modalSubmitting}
+                    className="bg-[#00df82] hover:bg-[#10e57a] text-black font-extrabold rounded-xl cursor-pointer"
+                  >
+                    {modalSubmitting ? "Saving..." : "Save Description"}
                   </Button>
                 </div>
               </form>

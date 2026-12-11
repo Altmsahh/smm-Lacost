@@ -6,6 +6,7 @@ import {
   adminCategoryCreateSchema,
   adminServiceBulkSchema,
   adminServiceCreateSchema,
+  adminServiceDuplicateSchema,
   adminServiceUpdateSchema,
   sanitizeSearchInput,
 } from "@/lib/validators";
@@ -126,7 +127,9 @@ export async function GET(req: NextRequest) {
     }
 
     if (status === "active") {
-      andConditions.push({ isActive: true });
+      andConditions.push({ isActive: true, isHidden: false });
+    } else if (status === "hidden") {
+      andConditions.push({ isHidden: true });
     } else if (status === "disabled") {
       andConditions.push({ isActive: false });
     }
@@ -245,6 +248,54 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (body?.action === "duplicate_service") {
+      const dupParsed = adminServiceDuplicateSchema.safeParse(body);
+      if (!dupParsed.success) {
+        return NextResponse.json(
+          { error: dupParsed.error.issues[0]?.message || "Invalid duplicate payload" },
+          { status: 400 }
+        );
+      }
+
+      const source = await prisma.service.findUnique({
+        where: { id: dupParsed.data.serviceId },
+      });
+      if (!source) {
+        return NextResponse.json({ error: "Service not found" }, { status: 404 });
+      }
+
+      const baseName = `${source.name}`.trim();
+      const suffix = " (Copy)";
+      const duplicateName =
+        baseName.length + suffix.length > 200
+          ? `${baseName.slice(0, 200 - suffix.length)}${suffix}`
+          : `${baseName}${suffix}`;
+
+      const duplicated = await prisma.service.create({
+        data: {
+          name: duplicateName,
+          categoryId: source.categoryId,
+          providerId: source.providerId,
+          providerServiceId: source.providerServiceId,
+          originalRate: source.originalRate,
+          description: source.description,
+          rate: source.rate,
+          minQuantity: source.minQuantity,
+          maxQuantity: source.maxQuantity,
+          type: source.type,
+          isActive: source.isActive,
+          isHidden: source.isHidden,
+        },
+        include: ADMIN_SERVICE_INCLUDE,
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `Service ${source.id} duplicated as ${duplicated.id}`,
+        data: duplicated,
+      });
+    }
+
     const parsedService = adminServiceCreateSchema.safeParse({
       ...body,
       action: "create_service",
@@ -319,21 +370,46 @@ export async function PATCH(req: NextRequest) {
 
     if (Array.isArray(body?.serviceIds)) {
       const bulkParsed = adminServiceBulkSchema.safeParse(body);
-      if (!bulkParsed.success) {
+      if (
+        !bulkParsed.success ||
+        (bulkParsed.data.isActive === undefined && bulkParsed.data.isHidden === undefined)
+      ) {
         return NextResponse.json(
-          { error: bulkParsed.error.issues[0]?.message || "Invalid bulk update payload" },
+          {
+            error: !bulkParsed.success
+              ? bulkParsed.error.issues[0]?.message || "Invalid bulk update payload"
+              : "No status change provided",
+          },
           { status: 400 }
         );
       }
 
+      const bulkData: Prisma.ServiceUpdateManyMutationInput = {
+        ...(bulkParsed.data.isActive !== undefined
+          ? { isActive: bulkParsed.data.isActive }
+          : {}),
+        ...(bulkParsed.data.isHidden !== undefined
+          ? { isHidden: bulkParsed.data.isHidden }
+          : {}),
+      };
+
       const result = await prisma.service.updateMany({
         where: { id: { in: bulkParsed.data.serviceIds } },
-        data: { isActive: bulkParsed.data.isActive },
+        data: bulkData,
       });
+
+      const statusLabel =
+        bulkParsed.data.isHidden !== undefined
+          ? bulkParsed.data.isHidden
+            ? "hidden"
+            : "shown"
+          : bulkParsed.data.isActive
+            ? "activated"
+            : "disabled";
 
       return NextResponse.json({
         success: true,
-        message: `${result.count} service(s) ${bulkParsed.data.isActive ? "activated" : "disabled"}`,
+        message: `${result.count} service(s) ${statusLabel}`,
         count: result.count,
       });
     }
@@ -346,16 +422,66 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { serviceId, isActive, rate, minQuantity, maxQuantity, name } = validation.data;
+    const {
+      serviceId,
+      isActive,
+      isHidden,
+      rate,
+      minQuantity,
+      maxQuantity,
+      name,
+      description,
+      categoryId,
+      providerId,
+      providerServiceId,
+      type,
+    } = validation.data;
+
+    const existing = await prisma.service.findUnique({ where: { id: serviceId } });
+    if (!existing) {
+      return NextResponse.json({ error: "Service not found" }, { status: 404 });
+    }
+
+    const nextMin = minQuantity ?? existing.minQuantity;
+    const nextMax = maxQuantity ?? existing.maxQuantity;
+    if (nextMin > nextMax) {
+      return NextResponse.json(
+        { error: "Min quantity cannot exceed max quantity" },
+        { status: 400 }
+      );
+    }
+
+    if (categoryId !== undefined) {
+      const cat = await prisma.serviceCategory.findUnique({ where: { id: categoryId } });
+      if (!cat) {
+        return NextResponse.json({ error: "Selected category was not found" }, { status: 404 });
+      }
+    }
+
+    if (providerId !== undefined && providerId !== null) {
+      const prov = await prisma.provider.findUnique({ where: { id: providerId } });
+      if (!prov) {
+        return NextResponse.json({ error: "Selected provider was not found" }, { status: 404 });
+      }
+    }
+
+    const normalizedDescription =
+      description === undefined ? undefined : description && description.trim() ? description.trim() : null;
 
     const updated = await prisma.service.update({
       where: { id: serviceId },
       data: {
         ...(isActive !== undefined ? { isActive } : {}),
+        ...(isHidden !== undefined ? { isHidden } : {}),
         ...(rate !== undefined ? { rate } : {}),
         ...(minQuantity !== undefined ? { minQuantity } : {}),
         ...(maxQuantity !== undefined ? { maxQuantity } : {}),
         ...(name !== undefined ? { name } : {}),
+        ...(normalizedDescription !== undefined ? { description: normalizedDescription } : {}),
+        ...(categoryId !== undefined ? { categoryId } : {}),
+        ...(providerId !== undefined ? { providerId } : {}),
+        ...(providerServiceId !== undefined ? { providerServiceId } : {}),
+        ...(type !== undefined ? { type } : {}),
       },
       include: ADMIN_SERVICE_INCLUDE,
     });

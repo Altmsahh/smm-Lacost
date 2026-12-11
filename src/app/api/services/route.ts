@@ -7,7 +7,7 @@ export async function GET() {
       orderBy: { sortOrder: "asc" },
       include: {
         services: {
-          where: { isActive: true },
+          where: { isActive: true, isHidden: false },
           orderBy: { id: "asc" },
         },
       },

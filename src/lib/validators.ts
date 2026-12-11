@@ -322,16 +322,27 @@ export const SERVICE_TYPES = [
 export const adminServiceUpdateSchema = z.object({
   serviceId: z.number().int().positive(),
   isActive: z.boolean().optional(),
+  isHidden: z.boolean().optional(),
   rate: z.number().min(0.0001).max(100000).optional(),
   minQuantity: z.number().int().min(1).max(10000000).optional(),
   maxQuantity: z.number().int().min(1).max(100000000).optional(),
   name: z.string().trim().min(2).max(200).optional(),
+  description: z.string().trim().max(1000).nullable().optional(),
+  categoryId: z.number().int().positive().optional(),
+  providerId: z.number().int().positive().nullable().optional(),
+  providerServiceId: z.number().int().positive().nullable().optional(),
   type: z.enum(SERVICE_TYPES).optional(),
+});
+
+export const adminServiceDuplicateSchema = z.object({
+  action: z.literal("duplicate_service"),
+  serviceId: z.number().int().positive(),
 });
 
 export const adminServiceBulkSchema = z.object({
   serviceIds: z.array(z.number().int().positive()).min(1).max(500),
-  isActive: z.boolean(),
+  isActive: z.boolean().optional(),
+  isHidden: z.boolean().optional(),
 });
 
 export const adminCategoryCreateSchema = z.object({

@@ -32,6 +32,7 @@ export interface Service {
   maxQuantity: number;
   type: "default" | "custom_comments" | "subscriptions" | "polls";
   isActive: boolean;
+  isHidden?: boolean;
 }
 
 // ── Orders ──

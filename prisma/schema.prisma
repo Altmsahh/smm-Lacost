@@ -114,6 +114,7 @@ model Service {
   maxQuantity       Int             @default(100000)
   type              String          @default("default")
   isActive          Boolean         @default(true)
+  isHidden          Boolean         @default(false)
   orders            Order[]
 }
 
