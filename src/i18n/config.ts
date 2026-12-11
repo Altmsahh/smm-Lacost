@@ -1,7 +1,7 @@
 export type Locale = "en" | "ar" | "tr";
 
 export const locales: Locale[] = ["en", "ar", "tr"];
-export const defaultLocale: Locale = "en";
+export const defaultLocale: Locale = "ar";
 
 export const rtlLocales: Locale[] = ["ar"];
 

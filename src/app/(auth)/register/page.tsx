@@ -1,7 +1,16 @@
+import type { Metadata } from "next";
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import RegisterForm from "./RegisterForm";
+
+export const metadata: Metadata = {
+  title: "إنشاء حساب جديد",
+  description: "أنشئ حسابك مجاناً في سيرفر Smm Lacost وابدأ طلب خدمات السوشيال ميديا بأفضل الأسعار.",
+  alternates: {
+    canonical: "/register",
+  },
+};
 
 function RegisterPage() {
   return (

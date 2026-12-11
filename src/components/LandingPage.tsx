@@ -154,6 +154,26 @@ export default function LandingPage() {
           ))}
         </div>
       </section>
+
+      {/* ── Footer ── */}
+      <footer className="border-t border-zinc-800/80 bg-[#020503] px-4 py-8 text-xs text-gray-400">
+        <div className="mx-auto max-w-5xl flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="text-center sm:text-right">
+            <span dir="ltr" className="font-bold text-white">
+              <span className="text-[#00df82]">Smm</span> Lacost
+            </span>{" "}
+            <span>— منصة خدمات التسويق عبر السوشيال ميديا (تيك توك، انستغرام، فيسبوك، يوتيوب، تليجرام).</span>
+          </div>
+          <div className="flex items-center gap-4 shrink-0">
+            <Link href="/login" className="hover:text-[#00df82] transition-colors">
+              تسجيل الدخول
+            </Link>
+            <Link href="/register" className="hover:text-[#00df82] transition-colors">
+              إنشاء حساب
+            </Link>
+          </div>
+        </div>
+      </footer>
     </main>
   );
 }

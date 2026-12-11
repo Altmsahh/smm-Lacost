@@ -7,6 +7,7 @@ import { rtlLocales, type Locale } from "@/i18n/config";
 import { ToastContainer } from "react-toastify";
 import WhatsAppSupport from "@/components/WhatsAppSupport";
 import { PwaInstallProvider } from "@/components/pwa/PwaInstallProvider";
+import { SITE_URL } from "@/lib/site-url";
 import "react-toastify/dist/ReactToastify.css";
 import "./globals.css";
 
@@ -25,6 +26,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
@@ -32,23 +34,41 @@ export const metadata: Metadata = {
     title: "Smm Lacost",
   },
   title: {
-    default: "SMM Lacost | أفضل سيرفر خدمات سوشيال ميديا",
-    template: "%s | SMM Lacost",
+    default: "Smm Lacost | أفضل سيرفر خدمات سوشيال ميديا",
+    template: "%s | Smm Lacost",
   },
   description:
-    "سيرفر SMM Lacost لخدمات وسائل التواصل الاجتماعي (تيك توك، فيسبوك، انستغرام، يوتيوب، تليجرام). أرخص الأسعار وتنفيذ فوري 24/7.",
+    "سيرفر Smm Lacost لخدمات وسائل التواصل الاجتماعي (تيك توك، فيسبوك، انستغرام، يوتيوب، تليجرام). أرخص الأسعار وتنفيذ فوري 24/7.",
   keywords: [
+    "Smm Lacost",
     "SMM Lacost",
     "سيرفر لاكوست",
+    "لاكوست",
     "خدمات سوشيال ميديا",
+    "سيرفر تزويد متابعين",
     "social media marketing",
+    "smm panel",
     "تزويد متابعين",
     "لايكات",
     "مشاهدات",
     "Instagram",
     "YouTube",
     "TikTok",
+    "Telegram",
   ],
+  alternates: {
+    canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
   icons: {
     icon: [
       { url: "/logo-new.png", sizes: "512x512", type: "image/png" },
@@ -61,20 +81,28 @@ export const metadata: Metadata = {
     shortcut: "/logo-new.png",
   },
   openGraph: {
-    title: "SMM Lacost | أفضل سيرفر خدمات سوشيال ميديا",
-    description: "سيرفر SMM Lacost الأسرع والأفضل لخدمات وسائل التواصل الاجتماعي وتنفيذ فوري 24/7.",
-    url: "https://smm-lacost.vercel.app",
-    siteName: "SMM Lacost",
+    title: "Smm Lacost | أفضل سيرفر خدمات سوشيال ميديا",
+    description:
+      "سيرفر Smm Lacost الأسرع والأفضل لخدمات وسائل التواصل الاجتماعي وتنفيذ فوري 24/7.",
+    url: SITE_URL,
+    siteName: "Smm Lacost",
     images: [
       {
         url: "/logo-new.png",
         width: 512,
         height: 512,
-        alt: "SMM Lacost Logo",
+        alt: "Smm Lacost Logo",
       },
     ],
     locale: "ar_EG",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Smm Lacost | أفضل سيرفر خدمات سوشيال ميديا",
+    description:
+      "سيرفر Smm Lacost الأسرع والأفضل لخدمات وسائل التواصل الاجتماعي وتنفيذ فوري 24/7.",
+    images: ["/logo-new.png"],
   },
 };
 

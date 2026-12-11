@@ -1,7 +1,16 @@
+import type { Metadata } from 'next'
 import React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import LoginForm from './LoginForm'
+
+export const metadata: Metadata = {
+    title: "تسجيل الدخول",
+    description: "سجّل الدخول إلى حسابك في سيرفر Smm Lacost لمتابعة طلباتك وطلب خدمات السوشيال ميديا فوراً.",
+    alternates: {
+        canonical: "/login",
+    },
+};
 
 function LoginPage() {
     return (
