@@ -12,6 +12,8 @@ export function proxy(request: NextRequest) {
     pathname === "/manifest.webmanifest" ||
     pathname === "/manifest.json" ||
     pathname === "/sw.js" ||
+    pathname === "/sitemap.xml" ||
+    pathname === "/robots.txt" ||
     /^\/google[a-z0-9]+\.html$/i.test(pathname)
   ) {
     return NextResponse.next();
