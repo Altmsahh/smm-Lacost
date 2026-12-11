@@ -226,7 +226,7 @@ export default function AddFundsPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8 text-white">
+    <div className="p-2 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 sm:space-y-8 text-white">
       {/* Top Header Banner matching Dragon SMM with Lacost Neon Styling */}
       <div className="relative overflow-hidden rounded-3xl border border-zinc-800 bg-gradient-to-br from-zinc-950 via-zinc-900 to-black p-6 sm:p-8 shadow-2xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-[#00df82]/5 rounded-full blur-3xl pointer-events-none" />
@@ -274,30 +274,33 @@ export default function AddFundsPage() {
         {/* Left Column (Desktop): Instructions & Account Info */}
         <div className="lg:col-span-5 order-2 lg:order-1 space-y-6">
           {/* Main Account Number Card */}
-          <div className="p-6 rounded-3xl bg-zinc-950/80 border border-emerald-500/30 shadow-xl space-y-5">
-            <div className="flex items-center justify-between pb-3 border-b border-zinc-800">
+          <div className="p-4 sm:p-6 rounded-3xl bg-zinc-950/80 border border-emerald-500/30 shadow-xl space-y-5">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-800">
               <span className="text-xs font-mono font-bold uppercase tracking-wider text-[#00df82]">
                 رقم المحفظة المعتمد للتحويل
               </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-950/60 text-[#00df82] border border-[#00df82]/40 font-semibold">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-950/60 text-[#00df82] border border-[#00df82]/40 font-semibold shrink-0">
                 فودافون كاش
               </span>
             </div>
 
             {/* Big Phone Number Box */}
-            <div className="p-4 rounded-2xl bg-zinc-900/90 border border-zinc-700/80 flex items-center justify-between gap-3 group hover:border-[#00df82] transition-colors">
-              <div className="min-w-0">
+            <div className="p-3.5 sm:p-4 rounded-2xl bg-zinc-900/90 border border-zinc-700/80 flex items-center justify-between gap-2.5 sm:gap-3 group hover:border-[#00df82] transition-colors">
+              <div className="min-w-0 flex-1">
                 <span className="text-[11px] text-gray-400 block font-semibold mb-1">
                   رقم فودافون كاش:
                 </span>
-                <span className="text-2xl sm:text-3xl font-mono font-black text-white tracking-widest drop-shadow-[0_0_8px_rgba(255,255,255,0.3)] block truncate" dir="ltr">
+                <span
+                  className="text-lg min-[380px]:text-xl sm:text-3xl font-mono font-black text-white tracking-wider sm:tracking-widest drop-shadow-[0_0_8px_rgba(255,255,255,0.3)] block whitespace-nowrap select-all"
+                  dir="ltr"
+                >
                   {VODAFONE_CASH_NUMBER}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={handleCopyNumber}
-                className="p-3 rounded-xl bg-zinc-800 hover:bg-[#00df82] text-gray-200 hover:text-black border border-zinc-700 hover:border-[#00df82] transition-all cursor-pointer shrink-0 shadow-md"
+                className="p-2.5 sm:p-3 rounded-xl bg-zinc-800 hover:bg-[#00df82] text-gray-200 hover:text-black border border-zinc-700 hover:border-[#00df82] transition-all cursor-pointer shrink-0 shadow-md"
                 title="نسخ الرقم"
               >
                 {copiedNumber ? (
@@ -310,9 +313,9 @@ export default function AddFundsPage() {
 
             {/* Quick Dial Code Card */}
             <div className="p-3.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 flex items-center justify-between gap-2 text-xs">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <span className="text-gray-400 block font-semibold text-[11px]">كود التحويل السريع:</span>
-                <span className="font-mono text-white text-xs block truncate" dir="ltr">
+                <span className="font-mono text-white text-xs block break-all select-all" dir="ltr">
                   {transferCode}
                 </span>
               </div>
