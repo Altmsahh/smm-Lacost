@@ -11,7 +11,8 @@ export function proxy(request: NextRequest) {
     pathname.startsWith("/api/") ||
     pathname === "/manifest.webmanifest" ||
     pathname === "/manifest.json" ||
-    pathname === "/sw.js"
+    pathname === "/sw.js" ||
+    /^\/google[a-z0-9]+\.html$/i.test(pathname)
   ) {
     return NextResponse.next();
   }
@@ -75,6 +76,6 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|css|js|woff|woff2|ttf|map|json|txt|xml|webmanifest)).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:png|jpg|jpeg|gif|svg|ico|webp|css|js|woff|woff2|ttf|map|json|txt|xml|html|webmanifest)).*)",
   ],
 };
