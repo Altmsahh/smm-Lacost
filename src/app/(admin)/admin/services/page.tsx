@@ -1092,19 +1092,24 @@ export default function AdminServicesPage() {
                     </option>
                   </select>
                 </th>
+
+                {/* 10. Action */}
+                <th className="p-3.5 whitespace-nowrap font-bold uppercase tracking-wider text-gray-400 text-right">
+                  Action
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-800/70">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="p-10 text-center text-gray-400">
+                  <td colSpan={10} className="p-10 text-center text-gray-400">
                     <Clock className="size-5 animate-spin inline-block mr-2 text-[#00df82]" />
                     Loading services...
                   </td>
                 </tr>
               ) : services.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="p-10 text-center text-gray-500">
+                  <td colSpan={10} className="p-10 text-center text-gray-500">
                     No matching services found.
                   </td>
                 </tr>
@@ -1146,44 +1151,19 @@ export default function AdminServicesPage() {
                         )}
                       </td>
 
-                      {/* 3. Services + Action Menu */}
-                      <td className="p-3.5 max-w-md">
-                        <div className="flex items-center justify-between gap-2.5">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-bold text-white truncate">{svc.name}</span>
-                              {svc.isHidden && (
-                                <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-amber-300 text-[10px] font-bold">
-                                  Hidden
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-gray-400 truncate">
-                              {svc.category?.name} • {svc._count?.orders ?? 0} orders
-                              {svc.description ? " • Has description" : ""}
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            data-service-action-trigger
-                            disabled={busy}
-                            onClick={(e) => toggleActionMenu(svc.id, e)}
-                            className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                              openActionMenu?.serviceId === svc.id
-                                ? "bg-emerald-950/60 border-[#00df82]/60 text-[#00df82]"
-                                : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-gray-200 hover:text-white"
-                            }`}
-                          >
-                            <span>Action</span>
-                            <ChevronDown
-                              className={`size-3.5 transition-transform ${
-                                openActionMenu?.serviceId === svc.id
-                                  ? "rotate-180 text-[#00df82]"
-                                  : "text-gray-400"
-                              }`}
-                            />
-                          </button>
+                      {/* 3. Services */}
+                      <td className="p-3.5 max-w-xs">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="font-bold text-white truncate">{svc.name}</span>
+                          {svc.isHidden && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-700/50 text-amber-300 text-[10px] font-bold">
+                              Hidden
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-gray-400 truncate">
+                          {svc.category?.name} • {svc._count?.orders ?? 0} orders
+                          {svc.description ? " • Has description" : ""}
                         </div>
                       </td>
 
@@ -1289,6 +1269,30 @@ export default function AdminServicesPage() {
                             <Save className="size-3.5" />
                           </button>
                         </div>
+                      </td>
+
+                      {/* 10. Row Action Menu */}
+                      <td className="p-3.5 whitespace-nowrap text-right">
+                        <button
+                          type="button"
+                          data-service-action-trigger
+                          disabled={busy}
+                          onClick={(e) => toggleActionMenu(svc.id, e)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                            openActionMenu?.serviceId === svc.id
+                              ? "bg-emerald-950/60 border-[#00df82]/60 text-[#00df82]"
+                              : "bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-gray-200 hover:text-white"
+                          }`}
+                        >
+                          <span>Action</span>
+                          <ChevronDown
+                            className={`size-3.5 transition-transform ${
+                              openActionMenu?.serviceId === svc.id
+                                ? "rotate-180 text-[#00df82]"
+                                : "text-gray-400"
+                            }`}
+                          />
+                        </button>
                       </td>
                     </tr>
                   );
