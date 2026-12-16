@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 import { Mail, Lock, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GoogleAuthButton, getGoogleOAuthErrorMessage } from "@/components/auth/GoogleAuthButton";
 import { loginSchema, type LoginFormData } from "@/lib/validators";
 
 const LoginForm = () => {
@@ -18,6 +19,15 @@ const LoginForm = () => {
   const [twoFactorCode, setTwoFactorCode] = useState("");
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthErr = getGoogleOAuthErrorMessage(params.get("oauth_error"));
+    if (oauthErr) {
+      toast.error(oauthErr);
+      params.delete("oauth_error");
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+      window.history.replaceState({}, "", cleanUrl);
+    }
+
     let active = true;
     fetch("/api/auth/me", { credentials: "same-origin" })
       .then(async (res) => {
@@ -101,6 +111,16 @@ const LoginForm = () => {
       <div className="text-start">
         <h3 className="text-xl font-bold text-white">{tAuth("loginTitle")}</h3>
         <p className="text-sm text-gray-400 mt-0.5">{tAuth("loginSubtitle")}</p>
+      </div>
+
+      {/* Quick Sign-In / Sign-Up with Gmail */}
+      <div className="flex flex-col gap-3">
+        <GoogleAuthButton from="login" disabled={isSubmitting} />
+        <div className="relative flex items-center py-0.5">
+          <div className="flex-grow border-t border-zinc-800" />
+          <span className="mx-3 shrink-0 text-xs text-gray-500">أو بالبريد وكلمة المرور</span>
+          <div className="flex-grow border-t border-zinc-800" />
+        </div>
       </div>
 
       {/* Email / Username Field */}

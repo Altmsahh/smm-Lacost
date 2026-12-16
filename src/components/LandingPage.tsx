@@ -7,6 +7,7 @@ import Link from "next/link";
 import Image from "next/image";
 import Header from "@/components/Header/Header";
 import PwaInstallButton from "@/components/pwa/PwaInstallButton";
+import { GoogleAuthButton } from "@/components/auth/GoogleAuthButton";
 
 const features = [
   { icon: Zap, key: "fast" },
@@ -123,6 +124,11 @@ export default function LandingPage() {
               <UserPlus className="h-4 w-4" />
               <span>إنشاء حساب جديد</span>
             </Link>
+            <GoogleAuthButton
+              from="login"
+              label="الدخول بجوجل (Gmail)"
+              className="!w-auto !h-12 !px-6 !bg-white !text-black !border-white hover:!bg-gray-200 font-bold shadow-lg shadow-white/10"
+            />
             <PwaInstallButton variant="hero" />
           </motion.div>
         </div>

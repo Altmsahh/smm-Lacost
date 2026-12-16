@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { toast } from "react-toastify";
 import { User, Mail, Lock, Eye, EyeOff, Loader2, Phone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { GoogleAuthButton, getGoogleOAuthErrorMessage } from "@/components/auth/GoogleAuthButton";
 import { registerSchema, type RegisterFormData } from "@/lib/validators";
 
 const RegisterForm = () => {
@@ -17,6 +18,15 @@ const RegisterForm = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const oauthErr = getGoogleOAuthErrorMessage(params.get("oauth_error"));
+    if (oauthErr) {
+      toast.error(oauthErr);
+      params.delete("oauth_error");
+      const cleanUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ""}`;
+      window.history.replaceState({}, "", cleanUrl);
+    }
+
     let active = true;
     fetch("/api/auth/me", { credentials: "same-origin" })
       .then((res) => {
@@ -96,6 +106,20 @@ const RegisterForm = () => {
       <div className="text-start">
         <h3 className="text-xl font-bold text-white">{tAuth("registerTitle")}</h3>
         <p className="text-sm text-gray-400 mt-0.5">{tAuth("registerSubtitle")}</p>
+      </div>
+
+      {/* Quick Sign-Up with Gmail */}
+      <div className="flex flex-col gap-3">
+        <GoogleAuthButton
+          from="register"
+          label="التسجيل السريع باستخدام جوجل (Gmail)"
+          disabled={isSubmitting}
+        />
+        <div className="relative flex items-center py-0.5">
+          <div className="flex-grow border-t border-zinc-800" />
+          <span className="mx-3 shrink-0 text-xs text-gray-500">أو أنشئ حساباً بالبيانات</span>
+          <div className="flex-grow border-t border-zinc-800" />
+        </div>
       </div>
 
       {/* Username Field */}
