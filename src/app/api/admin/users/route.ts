@@ -106,11 +106,6 @@ export async function PATCH(req: NextRequest) {
           ? whatsapp.replace(/[\s()-]/g, "").trim()
           : null;
 
-    const existing = await prisma.user.findUnique({ where: { id: userId } });
-    if (!existing) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-
     if (userId === auth.user.id && role && role !== "admin") {
       return NextResponse.json(
         { error: "Cannot remove admin role from your current account" },
@@ -119,19 +114,49 @@ export async function PATCH(req: NextRequest) {
     }
 
     const updated = await prisma.$transaction(async (tx) => {
-      let nextBalance = existing.balance;
-      if (typeof balance === "number") {
-        nextBalance = balance;
-      } else if (typeof addBalance === "number" && addBalance !== 0) {
-        nextBalance = Math.max(0, existing.balance + addBalance);
+      // Lock the user row to serialize concurrent balance mutations (orders, refunds, admin edits)
+      const lockedRows = await tx.$queryRaw<Array<{ balance: number }>>`
+        SELECT balance FROM "User" WHERE id = ${userId} FOR UPDATE
+      `;
+      if (lockedRows.length === 0) {
+        return null;
       }
+
+      const currentBalance = Number(lockedRows[0].balance ?? 0);
+      let balanceMutation: { increment: number } | number | undefined;
+      let expectedDiff = 0;
+
+      if (typeof balance === "number") {
+        if (balance !== currentBalance) {
+          balanceMutation = balance;
+          expectedDiff = parseFloat((balance - currentBalance).toFixed(4));
+        }
+      } else if (typeof addBalance === "number" && addBalance !== 0) {
+        if (addBalance > 0) {
+          balanceMutation = { increment: addBalance };
+          expectedDiff = parseFloat(addBalance.toFixed(4));
+        } else {
+          // Clamp deduction so balance never goes below 0
+          const actualDelta = parseFloat(
+            Math.max(-currentBalance, addBalance).toFixed(4)
+          );
+          if (actualDelta !== 0) {
+            balanceMutation = { increment: actualDelta };
+            expectedDiff = actualDelta;
+          }
+        }
+      }
+
+      const shouldRevokeSessions =
+        status === "banned" || status === "suspended" || role === "user";
 
       const updatedUser = await tx.user.update({
         where: { id: userId },
         data: {
-          ...(nextBalance !== existing.balance ? { balance: nextBalance } : {}),
+          ...(balanceMutation !== undefined ? { balance: balanceMutation } : {}),
           ...(status ? { status } : {}),
           ...(role ? { role } : {}),
+          ...(shouldRevokeSessions ? { sessionVersion: { increment: 1 } } : {}),
           ...(normalizedWhatsapp !== undefined ? { whatsapp: normalizedWhatsapp } : {}),
         },
         select: {
@@ -146,22 +171,27 @@ export async function PATCH(req: NextRequest) {
         },
       });
 
-      if (nextBalance !== existing.balance) {
-        const diff = parseFloat((nextBalance - existing.balance).toFixed(4));
+      if (expectedDiff !== 0) {
+        const balanceAfter = Number(updatedUser.balance);
+        const balanceBefore = parseFloat((balanceAfter - expectedDiff).toFixed(4));
         await tx.transaction.create({
           data: {
             userId,
-            type: diff >= 0 ? "bonus" : "purchase",
-            amount: Math.abs(diff),
-            balanceBefore: existing.balance,
-            balanceAfter: nextBalance,
-            description: `Admin balance adjustment (${diff >= 0 ? "+" : ""}$${diff.toFixed(2)})`,
+            type: expectedDiff >= 0 ? "bonus" : "purchase",
+            amount: Math.abs(expectedDiff),
+            balanceBefore,
+            balanceAfter,
+            description: `Admin balance adjustment (${expectedDiff >= 0 ? "+" : ""}$${expectedDiff.toFixed(2)})`,
           },
         });
       }
 
       return updatedUser;
     });
+
+    if (!updated) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
 
     return NextResponse.json({
       success: true,

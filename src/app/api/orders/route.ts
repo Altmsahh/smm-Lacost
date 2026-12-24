@@ -6,6 +6,7 @@ import { orderSchema } from "@/lib/validators";
 import { getClientIp } from "@/lib/request-ip";
 import { syncOrdersFromProviders } from "@/lib/order-sync";
 import { createOrderWithAtomicBalance } from "@/lib/order-create";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 
 export async function GET(req: NextRequest) {
   try {
@@ -16,6 +17,19 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const forceRefresh = searchParams.get("refresh") === "1";
+
+    if (forceRefresh) {
+      const refreshLimit = await checkRateLimit(`orders:refresh:user:${auth.user.id}`, {
+        limit: 1,
+        windowMs: 15 * 1000,
+      });
+      if (!refreshLimit.allowed) {
+        return rateLimitExceededResponse(
+          refreshLimit.retryAfterSeconds,
+          "يرجى الانتظار بضع ثوانٍ قبل إعادة تحديث حالة الطلبات"
+        );
+      }
+    }
 
     await syncOrdersFromProviders({
       userId: auth.user.id,
@@ -67,7 +81,7 @@ export async function POST(req: NextRequest) {
       include: { provider: true },
     });
 
-    if (!service || !service.isActive) {
+    if (!service || !service.isActive || service.isHidden) {
       return NextResponse.json({ error: "هذه الخدمة غير متاحة حالياً" }, { status: 400 });
     }
 
@@ -85,7 +99,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const charge = parseFloat(((service.rate * qty) / 1000).toFixed(4));
+    const rawCharge = (Number(service.rate) * qty) / 1000;
+    const charge = Math.ceil(rawCharge * 10000) / 10000;
+    if (!Number.isFinite(rawCharge) || rawCharge <= 0 || !Number.isFinite(charge) || charge <= 0) {
+      return NextResponse.json({ error: "سعر هذه الخدمة غير صالح حالياً" }, { status: 400 });
+    }
     const clientIp = getClientIp(req);
 
     // Atomically verify active status + sufficient balance inside transaction before debiting

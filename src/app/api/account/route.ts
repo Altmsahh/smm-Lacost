@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
-import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
+import { setSessionCookie, getPermissionMaskForRole } from "@/lib/session";
 import {
   accountPasswordSchema,
   accountPreferencesSchema,
@@ -10,6 +10,12 @@ import {
   accountTwoFactorSchema,
 } from "@/lib/validators";
 import { VALID_TIMEZONE_VALUES } from "@/lib/timezones";
+import {
+  generateUserApiKey,
+  hashUserApiKey,
+  isHashedUserApiKey,
+  maskApiKey,
+} from "@/lib/secret-crypto";
 
 export async function GET(req: NextRequest) {
   try {
@@ -35,13 +41,20 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "الحساب غير موجود" }, { status: 404 });
     }
 
-    let apiKey = accountUser.apiKey;
-    if (!apiKey) {
-      apiKey = crypto.randomBytes(16).toString("hex");
+    let apiKeyDisplay: string;
+    let apiKeyHidden = false;
+    if (!accountUser.apiKey) {
+      const rawKey = generateUserApiKey();
       await prisma.user.update({
         where: { id: accountUser.id },
-        data: { apiKey },
+        data: { apiKey: hashUserApiKey(rawKey) },
       });
+      apiKeyDisplay = rawKey;
+    } else if (isHashedUserApiKey(accountUser.apiKey)) {
+      apiKeyDisplay = maskApiKey(accountUser.apiKey);
+      apiKeyHidden = true;
+    } else {
+      apiKeyDisplay = accountUser.apiKey;
     }
 
     return NextResponse.json({
@@ -50,7 +63,8 @@ export async function GET(req: NextRequest) {
         id: accountUser.id,
         username: accountUser.username,
         email: accountUser.email,
-        apiKey,
+        apiKey: apiKeyDisplay,
+        apiKeyHidden,
         twoFactorEnabled: accountUser.twoFactorEnabled,
         preferredLanguage: accountUser.preferredLanguage,
         timezone: accountUser.timezone,
@@ -84,6 +98,35 @@ export async function PATCH(req: NextRequest) {
 
       const cleanUsername = parsed.data.username.toLowerCase().trim();
       const cleanEmail = parsed.data.email.toLowerCase().trim();
+
+      const currentDbUser = await prisma.user.findUnique({
+        where: { id: auth.user.id },
+        select: { email: true, password: true },
+      });
+      if (!currentDbUser) {
+        return NextResponse.json({ error: "الحساب غير موجود" }, { status: 404 });
+      }
+
+      const isChangingEmail = cleanEmail !== currentDbUser.email.toLowerCase();
+      if (isChangingEmail) {
+        const providedPassword = parsed.data.currentPassword || "";
+        if (!providedPassword) {
+          return NextResponse.json(
+            { error: "يرجى إدخال كلمة المرور الحالية لتأكيد تغيير البريد الإلكتروني" },
+            { status: 400 }
+          );
+        }
+        const validPassword = await bcrypt.compare(
+          providedPassword,
+          currentDbUser.password
+        );
+        if (!validPassword) {
+          return NextResponse.json(
+            { error: "كلمة المرور الحالية غير صحيحة" },
+            { status: 400 }
+          );
+        }
+      }
 
       const conflict = await prisma.user.findFirst({
         where: {
@@ -146,16 +189,30 @@ export async function PATCH(req: NextRequest) {
         );
       }
 
-      const hashedPassword = await bcrypt.hash(parsed.data.newPassword, 10);
-      await prisma.user.update({
+      const hashedPassword = await bcrypt.hash(parsed.data.newPassword, 12);
+      const updatedUser = await prisma.user.update({
         where: { id: auth.user.id },
-        data: { password: hashedPassword },
+        data: {
+          password: hashedPassword,
+          sessionVersion: { increment: 1 },
+        },
+        select: { id: true, role: true, sessionVersion: true },
       });
 
-      return NextResponse.json({
+      const response = NextResponse.json({
         success: true,
-        message: "تم تغيير كلمة المرور بنجاح",
+        message: "تم تغيير كلمة المرور بنجاح وتسجيل الخروج من الجلسات الأخرى",
       });
+
+      // Re-issue a fresh cookie for the current device with the new sessionVersion
+      setSessionCookie(
+        response,
+        updatedUser.id,
+        getPermissionMaskForRole(updatedUser.role),
+        updatedUser.sessionVersion
+      );
+
+      return response;
     }
 
     if (action === "toggle_2fa") {
@@ -165,6 +222,43 @@ export async function PATCH(req: NextRequest) {
           { error: "طلب غير صالح للمصادقة الثنائية" },
           { status: 400 }
         );
+      }
+
+      if (parsed.data.enabled && !process.env.RESEND_API_KEY) {
+        return NextResponse.json(
+          {
+            error:
+              "لا يمكن تفعيل المصادقة الثنائية حالياً لأن خدمة إرسال البريد الإلكتروني غير مفعّلة على الخادم",
+          },
+          { status: 503 }
+        );
+      }
+
+      if (!parsed.data.enabled) {
+        const providedPassword = parsed.data.currentPassword || "";
+        if (!providedPassword) {
+          return NextResponse.json(
+            { error: "يرجى إدخال كلمة المرور الحالية لإيقاف المصادقة الثنائية" },
+            { status: 400 }
+          );
+        }
+        const dbUser = await prisma.user.findUnique({
+          where: { id: auth.user.id },
+          select: { password: true },
+        });
+        if (!dbUser) {
+          return NextResponse.json({ error: "الحساب غير موجود" }, { status: 404 });
+        }
+        const validPassword = await bcrypt.compare(
+          providedPassword,
+          dbUser.password
+        );
+        if (!validPassword) {
+          return NextResponse.json(
+            { error: "كلمة المرور الحالية غير صحيحة" },
+            { status: 400 }
+          );
+        }
       }
 
       const updated = await prisma.user.update({

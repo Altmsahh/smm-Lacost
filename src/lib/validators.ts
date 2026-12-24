@@ -6,8 +6,8 @@ export const REGEX = {
   USERNAME: /^[a-zA-Z0-9_]{3,30}$/,
   /** Standard RFC-like email format */
   EMAIL: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-  /** Password: 6-72 non-whitespace, non-control chars */
-  PASSWORD: /^[^\s\x00-\x1F\x7F]{6,72}$/,
+  /** Password: 8-72 non-whitespace, non-control chars */
+  PASSWORD: /^[^\s\x00-\x1F\x7F]{8,72}$/,
   /** Valid HTTP/HTTPS URL */
   HTTP_URL:
     /^https?:\/\/[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(?::\d{1,5})?(?:\/[^\s<>"']*)?$/i,
@@ -54,7 +54,7 @@ export const emailSchema = z
 
 export const passwordSchema = z
   .string()
-  .min(6, "كلمة المرور يجب أن تكون 6 أحرف على الأقل")
+  .min(8, "كلمة المرور يجب أن تكون 8 أحرف على الأقل")
   .max(72, "كلمة المرور يجب ألا تتجاوز 72 حرفاً")
   .regex(
     REGEX.PASSWORD,
@@ -198,40 +198,54 @@ export const adminDepositReviewSchema = z.object({
   adjustedUsd: z.number().positive().max(100000).optional(),
 });
 
-export const providerSchema = z.object({
-  id: z
-    .union([z.number(), z.string()])
-    .optional()
-    .nullable()
-    .refine(
-      (v) => v === undefined || v === null || REGEX.POSITIVE_INT.test(String(v).trim()),
-      "معرف المزود غير صالح"
-    ),
-  name: z
-    .string()
-    .trim()
-    .regex(
-      REGEX.PROVIDER_NAME,
-      "اسم المزود يجب أن يكون بين 2 و 60 حرفاً بدون رموز خاصة"
-    ),
-  url: httpsProviderUrlSchema,
-  apiKey: z
-    .string()
-    .trim()
-    .regex(
-      REGEX.API_KEY,
-      "مفتاح الـ API غير صالح (يجب أن يكون 8 إلى 128 حرفاً/رقماً بدون مسافات)"
-    ),
-  username: z
-    .string()
-    .trim()
-    .optional()
-    .nullable()
-    .refine(
-      (v) => !v || REGEX.PROVIDER_USERNAME.test(v),
-      "اسم المستخدم للمزود غير صالح"
-    ),
-});
+export const providerSchema = z
+  .object({
+    id: z
+      .union([z.number(), z.string()])
+      .optional()
+      .nullable()
+      .refine(
+        (v) => v === undefined || v === null || REGEX.POSITIVE_INT.test(String(v).trim()),
+        "معرف المزود غير صالح"
+      ),
+    name: z
+      .string()
+      .trim()
+      .regex(
+        REGEX.PROVIDER_NAME,
+        "اسم المزود يجب أن يكون بين 2 و 60 حرفاً بدون رموز خاصة"
+      ),
+    url: httpsProviderUrlSchema,
+    apiKey: z.string().trim().optional().default(""),
+    username: z
+      .string()
+      .trim()
+      .optional()
+      .nullable()
+      .refine(
+        (v) => !v || REGEX.PROVIDER_USERNAME.test(v),
+        "اسم المستخدم للمزود غير صالح"
+      ),
+  })
+  .superRefine((data, ctx) => {
+    const isUpdate = data.id !== undefined && data.id !== null && String(data.id).trim() !== "";
+    const rawKey = (data.apiKey || "").trim();
+    const isMasked = !rawKey || rawKey.includes("•") || rawKey.includes("*");
+
+    if (!isUpdate && (isMasked || !REGEX.API_KEY.test(rawKey))) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["apiKey"],
+        message: "مفتاح الـ API غير صالح (يجب أن يكون 8 إلى 128 حرفاً/رقماً بدون مسافات)",
+      });
+    } else if (isUpdate && !isMasked && !REGEX.API_KEY.test(rawKey)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["apiKey"],
+        message: "مفتاح الـ API غير صالح (يجب أن يكون 8 إلى 128 حرفاً/رقماً بدون مسافات)",
+      });
+    }
+  });
 
 // ── Auth Schemas ──
 export const loginSchema = z.object({
@@ -426,6 +440,7 @@ export const accountProfileSchema = z.object({
   action: z.literal("update_profile"),
   username: usernameSchema,
   email: emailSchema,
+  currentPassword: z.string().max(72).optional(),
 });
 
 export const accountPasswordSchema = z
@@ -443,6 +458,7 @@ export const accountPasswordSchema = z
 export const accountTwoFactorSchema = z.object({
   action: z.literal("toggle_2fa"),
   enabled: z.boolean(),
+  currentPassword: z.string().max(72).optional(),
 });
 
 export const accountPreferencesSchema = z.object({

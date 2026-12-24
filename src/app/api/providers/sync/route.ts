@@ -4,6 +4,10 @@ import { SMMProviderClient, RemoteService } from "@/lib/provider-api";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { httpsProviderUrlSchema, REGEX } from "@/lib/validators";
 import { SSRFProtectionError } from "@/lib/ssrf-guard";
+import {
+  decryptProviderApiKey,
+  encryptProviderApiKey,
+} from "@/lib/secret-crypto";
 
 function slugify(text: string): string {
   return text
@@ -60,7 +64,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "المزود غير موجود" }, { status: 404 });
       }
       targetUrl = dbProvider.url;
-      targetApiKey = dbProvider.apiKey;
+      targetApiKey = decryptProviderApiKey(dbProvider.apiKey);
       targetUsername = dbProvider.username;
     }
 
@@ -131,7 +135,7 @@ export async function POST(request: NextRequest) {
         data: {
           name: "External Provider",
           url: targetUrl.trim(),
-          apiKey: targetApiKey.trim(),
+          apiKey: encryptProviderApiKey(targetApiKey.trim()),
           username: targetUsername ? targetUsername.trim() : null,
         },
       });
@@ -169,9 +173,16 @@ export async function POST(request: NextRequest) {
         categoryMap.set(catKey, categoryId);
       }
 
-      // احتساب السعر الأصلي وسعر البيع بعد إضافة نسبة الربح 30%
-      const origRate = parseFloat(String(s.rate || 0)) || 0;
-      const finalRate = parseFloat((origRate * markupMultiplier).toFixed(4));
+      // احتساب السعر الأصلي وسعر البيع بعد إضافة نسبة الربح
+      const origRate = parseFloat(String(s.rate ?? ""));
+      const finalRate = Number.isFinite(origRate)
+        ? parseFloat((origRate * markupMultiplier).toFixed(4))
+        : 0;
+      const hasValidPrice =
+        Number.isFinite(origRate) &&
+        origRate > 0 &&
+        Number.isFinite(finalRate) &&
+        finalRate > 0;
       const minQty = parseInt(String(s.min || 10), 10) || 10;
       const maxQty = parseInt(String(s.max || 100000), 10) || 100000;
       const remoteServiceId = parseInt(String(s.service), 10) || null;
@@ -184,6 +195,18 @@ export async function POST(request: NextRequest) {
           providerServiceId: remoteServiceId,
         },
       });
+
+      if (!hasValidPrice) {
+        // تعطيل الخدمة لو موجودة مسبقاً وتجاهلها لو جديدة لمنع إنشاء خدمات بسعر 0
+        if (existingService) {
+          await prisma.service.update({
+            where: { id: existingService.id },
+            data: { isActive: false },
+          });
+          updatedCount++;
+        }
+        continue;
+      }
 
       if (existingService) {
         await prisma.service.update({

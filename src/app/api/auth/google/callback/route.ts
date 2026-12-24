@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
     if (!user) {
       const username = await generateUniqueUsername(profile.email);
       const randomSecret = crypto.randomBytes(32).toString("hex");
-      const hashedPassword = await bcrypt.hash(randomSecret, 10);
+      const hashedPassword = await bcrypt.hash(randomSecret, 12);
 
       user = await prisma.user.create({
         data: {
@@ -123,13 +123,22 @@ export async function GET(request: NextRequest) {
         returnTo,
         user.status === "banned" ? "account_banned" : "account_suspended"
       );
+    } else if (user.role === "admin") {
+      return redirectWithError(request, returnTo, "admin_oauth_disabled");
+    } else if (user.twoFactorEnabled) {
+      return redirectWithError(request, returnTo, "requires_2fa");
     }
 
     const destination = user.role === "admin" ? "/admin" : "/home";
     const response = NextResponse.redirect(new URL(destination, request.url));
     clearOAuthCookie(response);
 
-    setSessionCookie(response, user.id, getPermissionMaskForRole(user.role));
+    setSessionCookie(
+      response,
+      user.id,
+      getPermissionMaskForRole(user.role),
+      user.sessionVersion
+    );
     if (user.preferredLanguage === "ar" || user.preferredLanguage === "en") {
       response.cookies.set("NEXT_LOCALE", user.preferredLanguage, {
         path: "/",

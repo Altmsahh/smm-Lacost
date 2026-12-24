@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   const clientIp = getClientIp(request) || "unknown";
-  const limit = checkRateLimit(`google-oauth:ip:${clientIp}`, {
+  const limit = await checkRateLimit(`google-oauth:ip:${clientIp}`, {
     limit: 20,
     windowMs: 15 * 60 * 1000,
   });

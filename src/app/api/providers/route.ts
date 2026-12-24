@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { providerSchema, REGEX } from "@/lib/validators";
 import { assertSafeProviderUrl, SSRFProtectionError } from "@/lib/ssrf-guard";
+import {
+  encryptProviderApiKey,
+  isMaskedApiKey,
+  maskApiKey,
+} from "@/lib/secret-crypto";
 
 // GET all providers
 export async function GET(request: NextRequest) {
@@ -25,6 +30,7 @@ export async function GET(request: NextRequest) {
       success: true,
       data: providers.map((p) => ({
         ...p,
+        apiKey: maskApiKey(p.apiKey),
         servicesCount: p._count.services,
       })),
     });
@@ -61,12 +67,24 @@ export async function POST(request: NextRequest) {
 
     let provider;
     if (id) {
+      const existing = await prisma.provider.findUnique({
+        where: { id: Number(id) },
+        select: { apiKey: true },
+      });
+      if (!existing) {
+        return NextResponse.json({ error: "المزود غير موجود" }, { status: 404 });
+      }
+
+      const nextApiKey = isMaskedApiKey(apiKey)
+        ? encryptProviderApiKey(existing.apiKey)
+        : encryptProviderApiKey(apiKey);
+
       provider = await prisma.provider.update({
         where: { id: Number(id) },
         data: {
           name,
           url: safeUrl,
-          apiKey,
+          apiKey: nextApiKey,
           username: username || null,
         },
       });
@@ -75,7 +93,7 @@ export async function POST(request: NextRequest) {
         data: {
           name,
           url: safeUrl,
-          apiKey,
+          apiKey: encryptProviderApiKey(apiKey),
           username: username || null,
         },
       });
@@ -84,7 +102,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       message: id ? "تم تحديث المزود بنجاح" : "تمت إضافة المزود بنجاح",
-      data: provider,
+      data: {
+        ...provider,
+        apiKey: maskApiKey(provider.apiKey),
+      },
     });
   } catch (error) {
     if (error instanceof SSRFProtectionError) {

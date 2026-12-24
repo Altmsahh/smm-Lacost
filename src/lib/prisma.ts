@@ -1,4 +1,11 @@
-import { PrismaClient } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
+
+// Serialize Prisma Decimal values as JSON numbers so frontend .toFixed() calls keep working seamlessly
+// while PostgreSQL stores exact NUMERIC(14, 4) fixed-point precision.
+(Prisma.Decimal.prototype as unknown as { toJSON: () => number }).toJSON =
+  function (this: Prisma.Decimal) {
+    return this.toNumber();
+  };
 
 // Prevent Windows-specific query engine DLL from breaking Linux/Vercel deployments
 if (process.env.PRISMA_QUERY_ENGINE_LIBRARY && process.platform !== "win32") {

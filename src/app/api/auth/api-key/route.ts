@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
-import crypto from "crypto";
-
-function generateApiKey(): string {
-  return crypto.randomBytes(16).toString("hex");
-}
+import {
+  generateUserApiKey,
+  hashUserApiKey,
+  isHashedUserApiKey,
+  maskApiKey,
+} from "@/lib/secret-crypto";
 
 export async function GET(req: NextRequest) {
   try {
@@ -14,18 +15,28 @@ export async function GET(req: NextRequest) {
       return auth.response;
     }
 
-    let apiKey = auth.user.apiKey;
-    if (!apiKey) {
-      apiKey = generateApiKey();
+    const storedKey = auth.user.apiKey;
+    if (!storedKey) {
+      const rawKey = generateUserApiKey();
       await prisma.user.update({
         where: { id: auth.user.id },
-        data: { apiKey },
+        data: { apiKey: hashUserApiKey(rawKey) },
+      });
+
+      return NextResponse.json({
+        success: true,
+        apiKey: rawKey,
+        apiKeyHidden: false,
+        username: auth.user.username,
+        balance: auth.user.balance,
       });
     }
 
+    const isHashed = isHashedUserApiKey(storedKey);
     return NextResponse.json({
       success: true,
-      apiKey,
+      apiKey: isHashed ? maskApiKey(storedKey) : storedKey,
+      apiKeyHidden: isHashed,
       username: auth.user.username,
       balance: auth.user.balance,
     });
@@ -42,17 +53,18 @@ export async function POST(req: NextRequest) {
       return auth.response;
     }
 
-    const newKey = generateApiKey();
-    const updated = await prisma.user.update({
+    const rawKey = generateUserApiKey();
+    await prisma.user.update({
       where: { id: auth.user.id },
-      data: { apiKey: newKey },
-      select: { id: true, apiKey: true },
+      data: { apiKey: hashUserApiKey(rawKey) },
+      select: { id: true },
     });
 
     return NextResponse.json({
       success: true,
-      apiKey: updated.apiKey,
-      message: "تم إنشاء مفتاح API جديد بنجاح",
+      apiKey: rawKey,
+      apiKeyHidden: false,
+      message: "تم إنشاء مفتاح API جديد بنجاح (احفظه الآن لأنه لن يُعرض بالكامل مرة أخرى)",
     });
   } catch (error) {
     console.error("POST /api/auth/api-key error:", error);

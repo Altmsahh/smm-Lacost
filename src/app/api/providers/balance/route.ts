@@ -4,6 +4,7 @@ import { SMMProviderClient } from "@/lib/provider-api";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { httpsProviderUrlSchema, REGEX } from "@/lib/validators";
 import { SSRFProtectionError } from "@/lib/ssrf-guard";
+import { decryptProviderApiKey } from "@/lib/secret-crypto";
 
 export async function POST(request: NextRequest) {
   try {
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "المزود غير موجود" }, { status: 404 });
       }
       targetUrl = provider.url;
-      targetApiKey = provider.apiKey;
+      targetApiKey = decryptProviderApiKey(provider.apiKey);
       targetUsername = provider.username;
     }
 

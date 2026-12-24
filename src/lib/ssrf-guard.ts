@@ -63,12 +63,23 @@ function parseIpv6MappedIpv4(ip: string): string | null {
 }
 
 function isBlockedIpv6(ip: string): boolean {
-  const clean = ip.split("%")[0].toLowerCase();
+  let clean = ip.split("%")[0].toLowerCase();
   if (clean === "::" || clean === "::1") return true;
 
   const mappedIpv4 = parseIpv6MappedIpv4(clean);
   if (mappedIpv4) {
     return isBlockedIpv4(mappedIpv4);
+  }
+
+  // Convert trailing embedded IPv4 (e.g., ::127.0.0.1 or 64:ff9b::127.0.0.1) into two 16-bit hex groups
+  const lastColon = clean.lastIndexOf(":");
+  if (lastColon !== -1 && clean.includes(".")) {
+    const ipv4Tail = clean.slice(lastColon + 1);
+    if (!net.isIPv4(ipv4Tail)) return true;
+    const octets = ipv4Tail.split(".").map(Number);
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    clean = `${clean.slice(0, lastColon + 1)}${hi}:${lo}`;
   }
 
   // Expand compressed "::" to 8 16-bit groups
@@ -90,14 +101,23 @@ function isBlockedIpv6(ip: string): boolean {
   const first = groups[0];
   const second = groups[1];
 
-  // ::/128 or ::1/128
-  if (groups.slice(0, 7).every((g) => g === 0) && (groups[7] === 0 || groups[7] === 1)) {
-    return true;
+  // ::/96 (includes ::/128, ::1/128, and deprecated IPv4-compatible ::w.x.y.z)
+  if (groups.slice(0, 6).every((g) => g === 0)) return true;
+  // ::ffff:0:0/96 IPv4-mapped IPv6
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+    const ipv4 = `${(groups[6] >> 8) & 0xff}.${groups[6] & 0xff}.${(groups[7] >> 8) & 0xff}.${groups[7] & 0xff}`;
+    return isBlockedIpv4(ipv4);
   }
+  // 64:ff9b::/96 & 64:ff9b:1::/48 NAT64 translation prefixes
+  if (first === 0x0064 && second === 0xff9b) return true;
+  // 2002::/16 6to4 tunneling
+  if (first === 0x2002) return true;
+  // 2001::/32 Teredo tunneling
+  if (first === 0x2001 && second === 0x0000) return true;
   // fc00::/7 Unique Local IPv6 (includes AWS IMDSv2 fd00:ec2::254)
   if ((first & 0xfe00) === 0xfc00) return true;
-  // fe80::/10 Link-Local
-  if ((first & 0xffc0) === 0xfe80) return true;
+  // fe80::/10 Link-Local & fec0::/10 deprecated Site-Local
+  if ((first & 0xffc0) === 0xfe80 || (first & 0xffc0) === 0xfec0) return true;
   // ff00::/8 Multicast
   if ((first & 0xff00) === 0xff00) return true;
   // 2001:db8::/32 Documentation

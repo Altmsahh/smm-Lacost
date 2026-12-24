@@ -116,11 +116,13 @@ export async function syncOrdersFromProviders(options?: {
 
       if (!changed) return;
 
+      const orderCharge = Number(ord.charge);
+
       const needsFullRefund =
         (mappedStatus === "cancelled" || mappedStatus === "refunded") &&
         ord.status !== "cancelled" &&
         ord.status !== "refunded" &&
-        ord.charge > 0;
+        orderCharge > 0;
 
       const needsPartialRefund =
         mappedStatus === "partial" &&
@@ -129,20 +131,17 @@ export async function syncOrdersFromProviders(options?: {
         ord.status !== "refunded" &&
         nextRemains > 0 &&
         ord.quantity > 0 &&
-        ord.charge > 0;
+        orderCharge > 0;
 
       if (needsFullRefund || needsPartialRefund) {
         await prisma.$transaction(async (tx) => {
-          const fresh = await tx.order.findUnique({
-            where: { id: ord.id },
-            include: { user: true },
-          });
-          if (!fresh || fresh.status === "cancelled" || fresh.status === "refunded" || fresh.status === "partial") {
-            return;
-          }
-
-          await tx.order.update({
-            where: { id: ord.id },
+          // Atomic conditional claim: only ONE concurrent transaction can transition
+          // an order out of a non-refunded state, preventing double refunds.
+          const claimed = await tx.order.updateMany({
+            where: {
+              id: ord.id,
+              status: { notIn: ["cancelled", "refunded", "partial"] },
+            },
             data: {
               status: mappedStatus,
               startCount: nextStartCount,
@@ -150,32 +149,46 @@ export async function syncOrdersFromProviders(options?: {
             },
           });
 
+          if (claimed.count === 0) {
+            return;
+          }
+
           const refundAmount = needsFullRefund
-            ? fresh.charge
-            : parseFloat(((fresh.charge * nextRemains) / fresh.quantity).toFixed(4));
+            ? orderCharge
+            : Math.min(
+                orderCharge,
+                parseFloat(((orderCharge * nextRemains) / ord.quantity).toFixed(4))
+              );
 
           if (refundAmount > 0) {
-            await tx.user.update({
-              where: { id: fresh.userId },
+            const updatedUser = await tx.user.update({
+              where: { id: ord.userId },
               data: { balance: { increment: refundAmount } },
+              select: { balance: true },
             });
+            const balanceAfter = Number(updatedUser.balance);
+            const balanceBefore = parseFloat((balanceAfter - refundAmount).toFixed(4));
+
             await tx.transaction.create({
               data: {
-                userId: fresh.userId,
+                userId: ord.userId,
                 type: "refund",
                 amount: refundAmount,
-                balanceBefore: fresh.user.balance,
-                balanceAfter: fresh.user.balance + refundAmount,
+                balanceBefore,
+                balanceAfter,
                 description: needsFullRefund
-                  ? `Provider ${mappedStatus} refund for order ${fresh.id}`
-                  : `Provider partial refund (${nextRemains} remaining) for order ${fresh.id}`,
+                  ? `Provider ${mappedStatus} refund for order ${ord.id}`
+                  : `Provider partial refund (${nextRemains} remaining) for order ${ord.id}`,
               },
             });
           }
         });
       } else {
-        await prisma.order.update({
-          where: { id: ord.id },
+        await prisma.order.updateMany({
+          where: {
+            id: ord.id,
+            status: { notIn: ["cancelled", "refunded", "partial"] },
+          },
           data: {
             status: mappedStatus,
             startCount: nextStartCount,

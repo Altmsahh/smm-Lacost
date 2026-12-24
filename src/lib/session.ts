@@ -93,49 +93,54 @@ export function hasPermissionBit(
 export interface VerifiedCookieSession {
   userId: string;
   permissionMask: number;
+  version: number;
   hasPermission: (perm: CookiePermission) => boolean;
 }
 
 function encodePayload(
   userId: string,
   permissionMask: number,
-  expSeconds: number
+  expSeconds: number,
+  sessionVersion: number
 ): Buffer {
-  const metaBuf = Buffer.allocUnsafe(6);
+  const metaBuf = Buffer.allocUnsafe(8);
   metaBuf.writeUInt16BE(permissionMask & 0xffff, 0);
   metaBuf.writeUInt32BE(expSeconds >>> 0, 2);
+  metaBuf.writeUInt16BE(sessionVersion & 0xffff, 6);
 
   if (UUID_REGEX.test(userId)) {
     const uuidHex = userId.replace(/-/g, "");
     const uuidBuf = Buffer.from(uuidHex, "hex"); // 16 bytes
-    return Buffer.concat([Buffer.from([0x03]), uuidBuf, metaBuf]); // 23 bytes
+    return Buffer.concat([Buffer.from([0x05]), uuidBuf, metaBuf]); // 25 bytes
   }
 
   const idBuf = Buffer.from(userId, "utf8");
-  return Buffer.concat([Buffer.from([0x04]), metaBuf, idBuf]);
+  return Buffer.concat([Buffer.from([0x06]), metaBuf, idBuf]);
 }
 
 function decodePayload(
   buf: Buffer
-): { userId: string; permissionMask: number; exp: number } | null {
-  if (buf.length < 8) return null;
-  const version = buf[0];
+): { userId: string; permissionMask: number; exp: number; version: number } | null {
+  if (buf.length < 10) return null;
+  const format = buf[0];
 
-  if (version === 0x03) {
-    if (buf.length !== 23) return null;
+  if (format === 0x05) {
+    if (buf.length !== 25) return null;
     const hex = buf.subarray(1, 17).toString("hex");
     const userId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
     const permissionMask = buf.readUInt16BE(17);
     const exp = buf.readUInt32BE(19);
-    return { userId, permissionMask, exp };
+    const version = buf.readUInt16BE(23);
+    return { userId, permissionMask, exp, version };
   }
 
-  if (version === 0x04) {
+  if (format === 0x06) {
     const permissionMask = buf.readUInt16BE(1);
     const exp = buf.readUInt32BE(3);
-    const userId = buf.subarray(7).toString("utf8");
+    const version = buf.readUInt16BE(7);
+    const userId = buf.subarray(9).toString("utf8");
     if (!userId) return null;
-    return { userId, permissionMask, exp };
+    return { userId, permissionMask, exp, version };
   }
 
   return null;
@@ -143,21 +148,22 @@ function decodePayload(
 
 /**
  * Creates a compact, opaque AES-256-GCM encrypted session cookie containing
- * userId, permission bitmask, and expiry (no plain role/email/JWT claims).
+ * userId, permission bitmask, expiry, and sessionVersion (no plain role/email/JWT claims).
  */
 export function createSessionToken(
   userId: string,
   permissionMask: number = USER_DEFAULT_MASK,
+  sessionVersion: number = 1,
   ttlSeconds: number = SESSION_TTL_SECONDS
 ): string {
   const expSeconds = Math.floor(Date.now() / 1000) + ttlSeconds;
-  const plain = encodePayload(userId, permissionMask, expSeconds);
+  const plain = encodePayload(userId, permissionMask, expSeconds, sessionVersion);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", getSessionKey(), iv);
   const encrypted = Buffer.concat([cipher.update(plain), cipher.final()]);
   const tag = cipher.getAuthTag();
 
-  // 12B IV + 23B encrypted + 16B GCM tag = 51 bytes (~68 base64url chars)
+  // 12B IV + 25B encrypted + 16B GCM tag = 53 bytes (~71 base64url chars)
   return Buffer.concat([iv, encrypted, tag]).toString("base64url");
 }
 
@@ -171,7 +177,7 @@ export function verifySessionToken(
   try {
     if (!token || typeof token !== "string") return null;
     const raw = Buffer.from(token.trim(), "base64url");
-    if (raw.length < 12 + 8 + 16) return null;
+    if (raw.length < 12 + 10 + 16) return null;
 
     const iv = raw.subarray(0, 12);
     const tag = raw.subarray(raw.length - 16);
@@ -194,6 +200,7 @@ export function verifySessionToken(
     return {
       userId: decoded.userId,
       permissionMask: decoded.permissionMask,
+      version: decoded.version,
       hasPermission: (perm: CookiePermission) =>
         hasPermissionBit(decoded.permissionMask, perm),
     };
@@ -242,9 +249,10 @@ export function getSessionFromRequest(
 export function setSessionCookie(
   response: NextResponse,
   userId: string,
-  permissionMask: number = USER_DEFAULT_MASK
+  permissionMask: number = USER_DEFAULT_MASK,
+  sessionVersion: number = 1
 ): string {
-  const sessionToken = createSessionToken(userId, permissionMask);
+  const sessionToken = createSessionToken(userId, permissionMask, sessionVersion);
   response.cookies.set(SESSION_COOKIE_NAME, sessionToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

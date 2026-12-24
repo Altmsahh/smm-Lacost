@@ -204,7 +204,7 @@ function buildSecondaryFiltersWhere(params: {
   }
 
   const decimalRegex = /^(?:0|[1-9]\d{0,6})(?:\.\d{1,4})?$/;
-  const chargeRange: Prisma.FloatFilter = {};
+  const chargeRange: Prisma.DecimalFilter = {};
   if (decimalRegex.test(params.chargeFrom)) {
     chargeRange.gte = Number(params.chargeFrom);
   }
@@ -390,40 +390,58 @@ export async function PATCH(req: NextRequest) {
       let totalRefunded = 0;
 
       if (bulkAction === "change_status" && targetStatus) {
+        const isRefundStatus =
+          targetStatus === "cancelled" || targetStatus === "refunded";
+
         await prisma.$transaction(async (tx) => {
           for (const ord of selectedOrders) {
-            const shouldRefund =
-              (targetStatus === "cancelled" || targetStatus === "refunded") &&
-              ord.status !== "cancelled" &&
-              ord.status !== "refunded" &&
-              ord.charge > 0;
-
-            await tx.order.update({
-              where: { id: ord.id },
-              data: {
-                status: targetStatus,
-                ...(targetStatus === "completed" ? { remains: 0 } : {}),
-              },
-            });
-
-            if (shouldRefund) {
-              await tx.user.update({
-                where: { id: ord.userId },
-                data: { balance: { increment: ord.charge } },
+            if (isRefundStatus) {
+              // Atomic conditional transition prevents double refunds on concurrent calls
+              const claimed = await tx.order.updateMany({
+                where: {
+                  id: ord.id,
+                  status: { notIn: ["cancelled", "refunded"] },
+                },
+                data: { status: targetStatus },
               });
-              await tx.transaction.create({
+
+              if (claimed.count === 0) {
+                continue;
+              }
+
+              const ordCharge = Number(ord.charge);
+              if (ordCharge > 0) {
+                const updatedUser = await tx.user.update({
+                  where: { id: ord.userId },
+                  data: { balance: { increment: ordCharge } },
+                  select: { balance: true },
+                });
+                const balanceAfter = Number(updatedUser.balance);
+                const balanceBefore = parseFloat((balanceAfter - ordCharge).toFixed(4));
+
+                await tx.transaction.create({
+                  data: {
+                    userId: ord.userId,
+                    type: "refund",
+                    amount: ordCharge,
+                    balanceBefore,
+                    balanceAfter,
+                    description: `Admin bulk status refund for order ${ord.id} (${targetStatus})`,
+                  },
+                });
+                totalRefunded += ordCharge;
+              }
+              updatedCount += 1;
+            } else {
+              await tx.order.update({
+                where: { id: ord.id },
                 data: {
-                  userId: ord.userId,
-                  type: "refund",
-                  amount: ord.charge,
-                  balanceBefore: ord.user.balance,
-                  balanceAfter: ord.user.balance + ord.charge,
-                  description: `Admin bulk status refund for order ${ord.id} (${targetStatus})`,
+                  status: targetStatus,
+                  ...(targetStatus === "completed" ? { remains: 0 } : {}),
                 },
               });
-              totalRefunded += ord.charge;
+              updatedCount += 1;
             }
-            updatedCount += 1;
           }
         });
 
@@ -439,32 +457,40 @@ export async function PATCH(req: NextRequest) {
       if (bulkAction === "cancel_refund" || bulkAction === "request_cancel") {
         await prisma.$transaction(async (tx) => {
           for (const ord of selectedOrders) {
-            if (ord.status === "cancelled" || ord.status === "refunded") {
-              continue;
-            }
-            await tx.order.update({
-              where: { id: ord.id },
+            const claimed = await tx.order.updateMany({
+              where: {
+                id: ord.id,
+                status: { notIn: ["cancelled", "refunded"] },
+              },
               data: { status: "cancelled" },
             });
-            if (ord.charge > 0) {
-              await tx.user.update({
+            if (claimed.count === 0) {
+              continue;
+            }
+            const ordCharge = Number(ord.charge);
+            if (ordCharge > 0) {
+              const updatedUser = await tx.user.update({
                 where: { id: ord.userId },
-                data: { balance: { increment: ord.charge } },
+                data: { balance: { increment: ordCharge } },
+                select: { balance: true },
               });
+              const balanceAfter = Number(updatedUser.balance);
+              const balanceBefore = parseFloat((balanceAfter - ordCharge).toFixed(4));
+
               await tx.transaction.create({
                 data: {
                   userId: ord.userId,
                   type: "refund",
-                  amount: ord.charge,
-                  balanceBefore: ord.user.balance,
-                  balanceAfter: ord.user.balance + ord.charge,
+                  amount: ordCharge,
+                  balanceBefore,
+                  balanceAfter,
                   description:
                     bulkAction === "request_cancel"
                       ? `Admin cancel request refund for order ${ord.id}`
                       : `Admin bulk cancel & refund for order ${ord.id}`,
                 },
               });
-              totalRefunded += ord.charge;
+              totalRefunded += ordCharge;
             }
             updatedCount += 1;
           }
@@ -511,69 +537,109 @@ export async function PATCH(req: NextRequest) {
 
     const { orderId, status, link, startCount, remains } = validation.data;
 
-    const existing = await prisma.order.findUnique({
-      where: { id: orderId },
-      include: { user: true },
-    });
-
-    if (!existing) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
-    }
-
-    const isAlreadyRefunded =
-      existing.status === "cancelled" || existing.status === "refunded";
-
-    const shouldFullRefund =
-      (status === "cancelled" || status === "refunded") && !isAlreadyRefunded;
-
     const effectiveRemains =
       status === "completed" && remains === undefined ? 0 : remains;
 
-    const partialRefundAmount =
-      status === "partial" &&
-      !isAlreadyRefunded &&
-      existing.status !== "partial" &&
-      typeof effectiveRemains === "number" &&
-      effectiveRemains > 0 &&
-      existing.quantity > 0 &&
-      existing.charge > 0
-        ? Math.min(
-            existing.charge,
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          charge: true,
+          quantity: true,
+        },
+      });
+
+      if (!existing) {
+        return null;
+      }
+
+      const updateData = {
+        ...(status !== undefined ? { status } : {}),
+        ...(link !== undefined ? { link: link.trim() } : {}),
+        ...(startCount !== undefined ? { startCount } : {}),
+        ...(effectiveRemains !== undefined ? { remains: effectiveRemains } : {}),
+      };
+
+      const existingCharge = Number(existing.charge);
+      const isFullRefundTarget = status === "cancelled" || status === "refunded";
+      const isPartialRefundTarget =
+        status === "partial" &&
+        typeof effectiveRemains === "number" &&
+        effectiveRemains > 0 &&
+        existing.quantity > 0 &&
+        existingCharge > 0;
+
+      let refundAmount = 0;
+
+      if (isFullRefundTarget) {
+        const claimed = await tx.order.updateMany({
+          where: {
+            id: orderId,
+            status: { notIn: ["cancelled", "refunded"] },
+          },
+          data: updateData,
+        });
+
+        if (claimed.count === 1 && existingCharge > 0) {
+          refundAmount = existingCharge;
+        } else if (claimed.count === 0) {
+          // Order was already cancelled/refunded — still apply non-refund metadata edits if any
+          await tx.order.update({
+            where: { id: orderId },
+            data: updateData,
+          });
+        }
+      } else if (isPartialRefundTarget) {
+        const claimed = await tx.order.updateMany({
+          where: {
+            id: orderId,
+            status: { notIn: ["cancelled", "refunded", "partial"] },
+          },
+          data: updateData,
+        });
+
+        if (claimed.count === 1) {
+          refundAmount = Math.min(
+            existingCharge,
             parseFloat(
               (
-                (existing.charge * Math.min(effectiveRemains, existing.quantity)) /
+                (existingCharge * Math.min(effectiveRemains, existing.quantity)) /
                 existing.quantity
               ).toFixed(4)
             )
-          )
-        : 0;
-
-    const refundAmount = shouldFullRefund ? existing.charge : partialRefundAmount;
-
-    const updated = await prisma.$transaction(async (tx) => {
-      const updatedOrder = await tx.order.update({
-        where: { id: orderId },
-        data: {
-          ...(status !== undefined ? { status } : {}),
-          ...(link !== undefined ? { link: link.trim() } : {}),
-          ...(startCount !== undefined ? { startCount } : {}),
-          ...(effectiveRemains !== undefined ? { remains: effectiveRemains } : {}),
-        },
-        include: ORDER_ADMIN_INCLUDE,
-      });
+          );
+        } else {
+          await tx.order.update({
+            where: { id: orderId },
+            data: updateData,
+          });
+        }
+      } else {
+        await tx.order.update({
+          where: { id: orderId },
+          data: updateData,
+        });
+      }
 
       if (refundAmount > 0) {
-        await tx.user.update({
+        const updatedUser = await tx.user.update({
           where: { id: existing.userId },
           data: { balance: { increment: refundAmount } },
+          select: { balance: true },
         });
+        const balanceAfter = Number(updatedUser.balance);
+        const balanceBefore = parseFloat((balanceAfter - refundAmount).toFixed(4));
+
         await tx.transaction.create({
           data: {
             userId: existing.userId,
             type: "refund",
             amount: refundAmount,
-            balanceBefore: existing.user.balance,
-            balanceAfter: existing.user.balance + refundAmount,
+            balanceBefore,
+            balanceAfter,
             description:
               status === "partial"
                 ? `Admin partial refund for order ${existing.id} (remains: ${effectiveRemains})`
@@ -582,16 +648,25 @@ export async function PATCH(req: NextRequest) {
         });
       }
 
-      return updatedOrder;
+      const updatedOrder = await tx.order.findUnique({
+        where: { id: orderId },
+        include: ORDER_ADMIN_INCLUDE,
+      });
+
+      return { updatedOrder, refundAmount };
     });
+
+    if (!result || !result.updatedOrder) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
 
     return NextResponse.json({
       success: true,
       message:
-        refundAmount > 0
-          ? `Order updated and $${refundAmount.toFixed(4)} refunded to customer balance`
+        result.refundAmount > 0
+          ? `Order updated and $${result.refundAmount.toFixed(4)} refunded to customer balance`
           : "Order updated successfully",
-      data: updated,
+      data: result.updatedOrder,
     });
   } catch (error) {
     console.error("PATCH /api/admin/orders error:", error);

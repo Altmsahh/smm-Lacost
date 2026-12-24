@@ -5,10 +5,25 @@ export async function GET() {
   try {
     const categories = await prisma.serviceCategory.findMany({
       orderBy: { sortOrder: "asc" },
-      include: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        sortOrder: true,
         services: {
           where: { isActive: true, isHidden: false },
           orderBy: { id: "asc" },
+          select: {
+            id: true,
+            categoryId: true,
+            name: true,
+            description: true,
+            rate: true,
+            minQuantity: true,
+            maxQuantity: true,
+            type: true,
+            isActive: true,
+          },
         },
       },
     });

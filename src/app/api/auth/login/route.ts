@@ -8,8 +8,29 @@ import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 import { verifySameOriginRequest } from "@/lib/csrf";
 import { getClientIp } from "@/lib/request-ip";
 
-function hashOtpCode(code: string): string {
-  return crypto.createHash("sha256").update(code).digest("hex");
+const INVALID_CREDENTIALS_MESSAGE =
+  "البريد الإلكتروني / اسم المستخدم أو كلمة المرور غير صحيحة";
+
+// Valid 12-round bcrypt hash used when user does not exist to prevent timing-based user enumeration
+const DUMMY_BCRYPT_HASH =
+  "$2a$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW";
+
+function getOtpHmacSecret(): string {
+  const secret = process.env.SESSION_SECRET || process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("SESSION_SECRET or JWT_SECRET must be configured for 2FA OTP hashing");
+    }
+    return "dev-only-otp-hmac-secret";
+  }
+  return secret;
+}
+
+function hashOtpCode(userId: string, code: string): string {
+  return crypto
+    .createHmac("sha256", getOtpHmacSecret())
+    .update(`${userId}:${code}`)
+    .digest("hex");
 }
 
 async function sendTwoFactorEmail(toEmail: string, code: string): Promise<void> {
@@ -67,7 +88,7 @@ export async function POST(req: Request) {
 
   try {
     const clientIp = getClientIp(req) || "unknown";
-    const ipLimit = checkRateLimit(`login:ip:${clientIp}`, {
+    const ipLimit = await checkRateLimit(`login:ip:${clientIp}`, {
       limit: 15,
       windowMs: 15 * 60 * 1000,
     });
@@ -102,7 +123,7 @@ export async function POST(req: Request) {
     const identifier = validation.data.email.toLowerCase();
     const password = validation.data.password;
 
-    const idLimit = checkRateLimit(`login:id:${clientIp}:${identifier}`, {
+    const idLimit = await checkRateLimit(`login:id:${clientIp}:${identifier}`, {
       limit: 8,
       windowMs: 15 * 60 * 1000,
     });
@@ -113,14 +134,33 @@ export async function POST(req: Request) {
       );
     }
 
+    // IP-independent account lockout (prevents distributed / spoofed-IP brute force)
+    const accountLimit = await checkRateLimit(`login:account:${identifier}`, {
+      limit: 15,
+      windowMs: 15 * 60 * 1000,
+    });
+    if (!accountLimit.allowed) {
+      return rateLimitExceededResponse(
+        accountLimit.retryAfterSeconds,
+        "تم قفل المحاولات مؤقتاً لهذا الحساب بسبب كثرة المحاولات، يرجى الانتظار ثم المحاولة مرة أخرى"
+      );
+    }
+
     // Find user by email OR username with auto-retry
     const user = await findUserWithRetry(identifier);
 
-    if (!user) {
+    // Always run bcrypt.compare (using a dummy hash when user is missing) BEFORE
+    // checking account status to prevent user enumeration & timing side-channels.
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      user ? user.password : DUMMY_BCRYPT_HASH
+    );
+
+    if (!user || !isPasswordValid) {
       return NextResponse.json(
         {
           success: false,
-          message: "البريد الإلكتروني / اسم المستخدم أو كلمة المرور غير صحيحة",
+          message: INVALID_CREDENTIALS_MESSAGE,
         },
         { status: 401 }
       );
@@ -136,20 +176,19 @@ export async function POST(req: Request) {
       );
     }
 
-    // Verify password
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-    if (!isPasswordValid) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Invalid email or password",
-        },
-        { status: 401 }
-      );
-    }
+    // Two-Factor Email OTP step (Fail-Closed: never bypass when enabled)
+    if (user.twoFactorEnabled) {
+      if (!process.env.RESEND_API_KEY) {
+        return NextResponse.json(
+          {
+            success: false,
+            message:
+              "خدمة إرسال رموز التحقق غير مفعّلة حالياً على الخادم. لا يمكن إكمال تسجيل الدخول للحسابات المحمية بالمصادقة الثنائية.",
+          },
+          { status: 503 }
+        );
+      }
 
-    // Two-Factor Email OTP step when enabled and email service is configured
-    if (user.twoFactorEnabled && process.env.RESEND_API_KEY) {
       const submittedOtp =
         typeof body.twoFactorCode === "string" ? body.twoFactorCode.trim() : "";
 
@@ -158,7 +197,7 @@ export async function POST(req: Request) {
         await prisma.user.update({
           where: { id: user.id },
           data: {
-            twoFactorCode: hashOtpCode(otp),
+            twoFactorCode: hashOtpCode(user.id, otp),
             twoFactorExpiresAt: new Date(Date.now() + 10 * 60 * 1000),
           },
         });
@@ -171,8 +210,23 @@ export async function POST(req: Request) {
         });
       }
 
+      const otpLimit = await checkRateLimit(`login:otp:${user.id}`, {
+        limit: 5,
+        windowMs: 10 * 60 * 1000,
+      });
+      if (!otpLimit.allowed) {
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { twoFactorCode: null, twoFactorExpiresAt: null },
+        });
+        return rateLimitExceededResponse(
+          otpLimit.retryAfterSeconds,
+          "تم إبطال رمز التحقق بعد تجاوز عدد المحاولات الخاطئة، يرجى طلب رمز جديد لاحقاً"
+        );
+      }
+
       const expectedHash = user.twoFactorCode || "";
-      const actualHash = hashOtpCode(submittedOtp);
+      const actualHash = hashOtpCode(user.id, submittedOtp);
       const isExpired =
         !user.twoFactorExpiresAt || user.twoFactorExpiresAt.getTime() < Date.now();
       const matches =
@@ -183,11 +237,21 @@ export async function POST(req: Request) {
         );
 
       if (isExpired || !matches) {
+        // Invalidate the OTP immediately once the 5th failed attempt is used or if expired
+        if (isExpired || otpLimit.remaining === 0) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: { twoFactorCode: null, twoFactorExpiresAt: null },
+          });
+        }
         return NextResponse.json(
           {
             success: false,
             requires2FA: true,
-            message: "رمز التحقق غير صحيح أو منتهي الصلاحية",
+            message:
+              otpLimit.remaining === 0
+                ? "تم إبطال رمز التحقق بعد 5 محاولات خاطئة، يرجى إعادة تسجيل الدخول لطلب رمز جديد"
+                : "رمز التحقق غير صحيح أو منتهي الصلاحية",
           },
           { status: 401 }
         );
@@ -223,8 +287,13 @@ export async function POST(req: Request) {
       { status: 200 }
     );
 
-    // Set short opaque HttpOnly session cookie with encrypted permission bitmask
-    setSessionCookie(response, user.id, getPermissionMaskForRole(user.role));
+    // Set short opaque HttpOnly session cookie with encrypted permission bitmask & sessionVersion
+    setSessionCookie(
+      response,
+      user.id,
+      getPermissionMaskForRole(user.role),
+      user.sessionVersion
+    );
     if (user.preferredLanguage === "ar" || user.preferredLanguage === "en") {
       response.cookies.set("NEXT_LOCALE", user.preferredLanguage, {
         path: "/",

@@ -43,6 +43,8 @@ export default function AccountPage() {
   // Profile state
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
+  const [originalEmail, setOriginalEmail] = useState("");
+  const [profileCurrentPassword, setProfileCurrentPassword] = useState("");
   const [savingProfile, setSavingProfile] = useState(false);
 
   // Password state
@@ -54,6 +56,7 @@ export default function AccountPage() {
 
   // 2FA state
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [twoFactorCurrentPassword, setTwoFactorCurrentPassword] = useState("");
   const [emailDeliveryConfigured, setEmailDeliveryConfigured] = useState(false);
   const [toggling2FA, setToggling2FA] = useState(false);
 
@@ -76,6 +79,7 @@ export default function AccountPage() {
         const d: AccountData = json.data;
         setUsername(d.username || "");
         setEmail(d.email || "");
+        setOriginalEmail(d.email || "");
         setApiKey(d.apiKey || "");
         setTwoFactorEnabled(Boolean(d.twoFactorEnabled));
         setPreferredLanguage(d.preferredLanguage === "en" ? "en" : "ar");
@@ -93,8 +97,18 @@ export default function AccountPage() {
     loadAccount();
   }, []);
 
+  const isEmailChanged =
+    email.trim().toLowerCase() !== originalEmail.trim().toLowerCase();
+
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isEmailChanged && !profileCurrentPassword) {
+      setFeedback({
+        type: "err",
+        text: "يرجى إدخال كلمة المرور الحالية لتأكيد تغيير البريد الإلكتروني",
+      });
+      return;
+    }
     setSavingProfile(true);
     setFeedback(null);
     try {
@@ -106,6 +120,7 @@ export default function AccountPage() {
           action: "update_profile",
           username: username.trim(),
           email: email.trim(),
+          ...(isEmailChanged ? { currentPassword: profileCurrentPassword } : {}),
         }),
       });
       const json = await res.json();
@@ -113,6 +128,8 @@ export default function AccountPage() {
         setFeedback({ type: "err", text: json.error || "فشل تحديث بيانات الحساب" });
       } else {
         setFeedback({ type: "ok", text: json.message || "تم تحديث بيانات الحساب بنجاح" });
+        setOriginalEmail(email.trim());
+        setProfileCurrentPassword("");
         if (json.data) {
           localStorage.setItem("auth_user", JSON.stringify(json.data));
         }
@@ -162,6 +179,13 @@ export default function AccountPage() {
 
   const handleToggle2FA = async () => {
     const nextState = !twoFactorEnabled;
+    if (!nextState && !twoFactorCurrentPassword) {
+      setFeedback({
+        type: "err",
+        text: "يرجى إدخال كلمة المرور الحالية لإيقاف المصادقة الثنائية",
+      });
+      return;
+    }
     setToggling2FA(true);
     setFeedback(null);
     try {
@@ -172,6 +196,7 @@ export default function AccountPage() {
         body: JSON.stringify({
           action: "toggle_2fa",
           enabled: nextState,
+          ...(!nextState ? { currentPassword: twoFactorCurrentPassword } : {}),
         }),
       });
       const json = await res.json();
@@ -179,6 +204,7 @@ export default function AccountPage() {
         setFeedback({ type: "err", text: json.error || "فشل تحديث المصادقة الثنائية" });
       } else {
         setTwoFactorEnabled(Boolean(json.twoFactorEnabled));
+        setTwoFactorCurrentPassword("");
         setFeedback({ type: "ok", text: json.message });
       }
     } catch {
@@ -345,6 +371,22 @@ export default function AccountPage() {
               </div>
             </div>
 
+            {isEmailChanged && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-amber-300 block">
+                  كلمة المرور الحالية (مطلوبة لتغيير البريد الإلكتروني)
+                </label>
+                <input
+                  type="password"
+                  value={profileCurrentPassword}
+                  onChange={(e) => setProfileCurrentPassword(e.target.value)}
+                  placeholder="••••••••"
+                  required
+                  className="w-full h-10 px-3.5 rounded-xl border border-amber-700/60 bg-zinc-900 text-sm text-white focus:outline-none focus:ring-1 focus:ring-amber-400"
+                />
+              </div>
+            )}
+
             <Button
               type="submit"
               disabled={savingProfile}
@@ -397,7 +439,7 @@ export default function AccountPage() {
                 type={showPasswords ? "text" : "password"}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                minLength={6}
+                minLength={8}
                 placeholder="••••••••"
                 required
                 className="w-full h-10 px-3.5 rounded-xl border border-zinc-800 bg-zinc-900 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#00df82]"
@@ -412,7 +454,7 @@ export default function AccountPage() {
                 type={showPasswords ? "text" : "password"}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                minLength={6}
+                minLength={8}
                 placeholder="••••••••"
                 required
                 className="w-full h-10 px-3.5 rounded-xl border border-zinc-800 bg-zinc-900 text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#00df82]"
@@ -456,9 +498,24 @@ export default function AccountPage() {
               </p>
             )}
 
+            {twoFactorEnabled && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-gray-300 block">
+                  كلمة المرور الحالية (مطلوبة لإيقاف المصادقة الثنائية)
+                </label>
+                <input
+                  type="password"
+                  value={twoFactorCurrentPassword}
+                  onChange={(e) => setTwoFactorCurrentPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full h-10 px-3.5 rounded-xl border border-zinc-800 bg-zinc-900 text-sm text-white focus:outline-none focus:ring-1 focus:ring-red-400"
+                />
+              </div>
+            )}
+
             <Button
               type="button"
-              disabled={toggling2FA}
+              disabled={toggling2FA || (!twoFactorEnabled && !emailDeliveryConfigured)}
               onClick={handleToggle2FA}
               className={`w-full h-10 font-extrabold text-xs sm:text-sm rounded-xl cursor-pointer ${
                 twoFactorEnabled

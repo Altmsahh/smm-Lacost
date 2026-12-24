@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
     }
 
     const user = auth.user;
-    const depositLimit = checkRateLimit(`deposit:user:${user.id}`, {
+    const depositLimit = await checkRateLimit(`deposit:user:${user.id}`, {
       limit: 10,
       windowMs: 15 * 60 * 1000,
     });

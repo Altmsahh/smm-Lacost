@@ -21,6 +21,7 @@ export interface AuthorizedUserRecord {
   role: "user" | "admin";
   status: "active" | "suspended" | "banned";
   apiKey: string | null;
+  sessionVersion: number;
   createdAt: Date;
 }
 
@@ -40,7 +41,7 @@ async function findUserForPermissionCheck(
   retries = 1
 ): Promise<AuthorizedUserRecord | null> {
   try {
-    return (await prisma.user.findUnique({
+    const record = await prisma.user.findUnique({
       where: { id: userId },
       select: {
         id: true,
@@ -50,9 +51,15 @@ async function findUserForPermissionCheck(
         role: true,
         status: true,
         apiKey: true,
+        sessionVersion: true,
         createdAt: true,
       },
-    })) as AuthorizedUserRecord | null;
+    });
+    if (!record) return null;
+    return {
+      ...record,
+      balance: Number(record.balance),
+    } as AuthorizedUserRecord;
   } catch (err) {
     if (retries > 0) {
       await new Promise((r) => setTimeout(r, 900));
@@ -88,6 +95,10 @@ export async function authorizeServerCookies(
   try {
     const user = await findUserForPermissionCheck(cookieSession.userId);
     if (!user || user.status !== "active") return null;
+
+    if ((user.sessionVersion & 0xffff) !== cookieSession.version) {
+      return null;
+    }
 
     const liveMask = getPermissionMaskForRole(user.role);
     if (!hasPermissionBit(liveMask, requiredPermission)) return null;
@@ -157,6 +168,19 @@ export async function authorizeCookieRequest(
           message: "Account disabled",
         },
         { status: 403 }
+      );
+      clearSessionCookies(res);
+      return { authorized: false, response: res };
+    }
+
+    if ((user.sessionVersion & 0xffff) !== rawSession.version) {
+      const res = NextResponse.json(
+        {
+          success: false,
+          error: "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مرة أخرى",
+          message: "Session revoked",
+        },
+        { status: 401 }
       );
       clearSessionCookies(res);
       return { authorized: false, response: res };

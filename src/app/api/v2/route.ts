@@ -5,6 +5,7 @@ import { REGEX } from "@/lib/validators";
 import { getClientIp } from "@/lib/request-ip";
 import { createOrderWithAtomicBalance } from "@/lib/order-create";
 import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { hashUserApiKey } from "@/lib/secret-crypto";
 
 async function parseBody(req: NextRequest): Promise<Record<string, any>> {
   const contentType = req.headers.get("content-type") || "";
@@ -55,7 +56,7 @@ async function parseBody(req: NextRequest): Promise<Record<string, any>> {
 export async function POST(req: NextRequest) {
   try {
     const clientIp = getClientIp(req) || "unknown";
-    const v2Limit = checkRateLimit(`v2:ip:${clientIp}`, {
+    const v2Limit = await checkRateLimit(`v2:ip:${clientIp}`, {
       limit: 120,
       windowMs: 60 * 1000,
     });
@@ -98,7 +99,7 @@ export async function POST(req: NextRequest) {
 
     // Require API Key for all remaining actions
     if (!key || !REGEX.API_KEY.test(key)) {
-      const badKeyLimit = checkRateLimit(`v2:badkey:${clientIp}`, {
+      const badKeyLimit = await checkRateLimit(`v2:badkey:${clientIp}`, {
         limit: 20,
         windowMs: 5 * 60 * 1000,
       });
@@ -108,12 +109,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid or missing API key" }, { status: 401 });
     }
 
+    const hashedKey = hashUserApiKey(key);
     const user = await prisma.user.findFirst({
-      where: { apiKey: key },
+      where: {
+        OR: [{ apiKey: hashedKey }, { apiKey: key }],
+      },
     });
 
     if (!user) {
-      const badKeyLimit = checkRateLimit(`v2:badkey:${clientIp}`, {
+      const badKeyLimit = await checkRateLimit(`v2:badkey:${clientIp}`, {
         limit: 20,
         windowMs: 5 * 60 * 1000,
       });
@@ -166,7 +170,7 @@ export async function POST(req: NextRequest) {
         include: { provider: true },
       });
 
-      if (!service || !service.isActive) {
+      if (!service || !service.isActive || service.isHidden) {
         return NextResponse.json({ error: "Service not found or disabled" }, { status: 400 });
       }
 
@@ -184,7 +188,11 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const charge = parseFloat(((service.rate * quantity) / 1000).toFixed(4));
+      const rawCharge = (Number(service.rate) * quantity) / 1000;
+      const charge = Math.ceil(rawCharge * 10000) / 10000;
+      if (!Number.isFinite(rawCharge) || rawCharge <= 0 || !Number.isFinite(charge) || charge <= 0) {
+        return NextResponse.json({ error: "Service rate is invalid" }, { status: 400 });
+      }
       const clientIp = getClientIp(req);
 
       // Atomically verify active status + sufficient balance inside transaction
@@ -474,30 +482,34 @@ export async function POST(req: NextRequest) {
           }
         }
         await prisma.$transaction(async (tx) => {
-          const fresh = await tx.order.findUnique({
-            where: { id: ord.id },
-            include: { user: true },
-          });
-          if (!fresh || fresh.status === "cancelled" || fresh.status === "refunded" || fresh.status === "completed") {
-            return;
-          }
-          await tx.order.update({
-            where: { id: fresh.id },
+          const claimed = await tx.order.updateMany({
+            where: {
+              id: ord.id,
+              status: { notIn: ["cancelled", "refunded", "completed"] },
+            },
             data: { status: "cancelled" },
           });
-          if (fresh.charge > 0) {
-            await tx.user.update({
-              where: { id: fresh.userId },
-              data: { balance: { increment: fresh.charge } },
+          if (claimed.count === 0) {
+            return;
+          }
+
+          const ordCharge = Number(ord.charge);
+          if (ordCharge > 0) {
+            const updatedUser = await tx.user.update({
+              where: { id: ord.userId },
+              data: { balance: { increment: ordCharge } },
+              select: { balance: true },
             });
+            const balanceAfter = Number(updatedUser.balance);
+            const balanceBefore = parseFloat((balanceAfter - ordCharge).toFixed(4));
             await tx.transaction.create({
               data: {
-                userId: fresh.userId,
+                userId: ord.userId,
                 type: "refund",
-                amount: fresh.charge,
-                balanceBefore: fresh.user.balance,
-                balanceAfter: fresh.user.balance + fresh.charge,
-                description: `API v2 cancel refund for order ${fresh.id}`,
+                amount: ordCharge,
+                balanceBefore,
+                balanceAfter,
+                description: `API v2 cancel refund for order ${ord.id}`,
               },
             });
           }

@@ -43,7 +43,7 @@ export async function createOrderWithAtomicBalance(
         where: { id: params.userId },
         select: { balance: true },
       });
-      return { ok: false, currentBalance: current?.balance ?? 0 };
+      return { ok: false, currentBalance: Number(current?.balance ?? 0) };
     }
 
     const updatedUser = await tx.user.findUnique({
@@ -53,7 +53,7 @@ export async function createOrderWithAtomicBalance(
 
     const balanceAfter = Math.max(
       0,
-      parseFloat((updatedUser?.balance ?? 0).toFixed(4))
+      parseFloat(Number(updatedUser?.balance ?? 0).toFixed(4))
     );
     const balanceBefore = parseFloat((balanceAfter + params.charge).toFixed(4));
 

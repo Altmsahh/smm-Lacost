@@ -57,7 +57,7 @@ export async function POST(req: Request) {
 
   try {
     const clientIp = getClientIp(req) || "unknown";
-    const regLimit = checkRateLimit(`register:ip:${clientIp}`, {
+    const regLimit = await checkRateLimit(`register:ip:${clientIp}`, {
       limit: 5,
       windowMs: 30 * 60 * 1000,
     });
@@ -104,7 +104,7 @@ export async function POST(req: Request) {
     }
 
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
     // Create user in PostgreSQL with auto-retry
     const newUser = await createUserWithRetry({

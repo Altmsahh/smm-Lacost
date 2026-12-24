@@ -58,13 +58,14 @@ model User {
   email              String        @unique
   whatsapp           String?
   password           String
-  balance            Float         @default(0.0)
+  balance            Decimal       @default(0) @db.Decimal(14, 4)
   role               Role          @default(user)
   status             UserStatus    @default(active)
   apiKey             String?       @unique
   twoFactorEnabled   Boolean       @default(false)
   twoFactorCode      String?
   twoFactorExpiresAt DateTime?
+  sessionVersion     Int           @default(1)
   preferredLanguage  String        @default("ar")
   timezone           String        @default("UTC +2:00")
   createdAt          DateTime      @default(now())
@@ -82,7 +83,7 @@ model Provider {
   url         String
   apiKey      String
   username    String?
-  balance     Float     @default(0.0)
+  balance     Decimal   @default(0) @db.Decimal(14, 4)
   currency    String    @default("USD")
   status      Boolean   @default(true)
   createdAt   DateTime  @default(now())
@@ -106,10 +107,10 @@ model Service {
   providerId        Int?
   provider          Provider?       @relation(fields: [providerId], references: [id], onDelete: SetNull)
   providerServiceId Int?
-  originalRate      Float?
+  originalRate      Decimal?        @db.Decimal(14, 4)
   name              String
   description       String?
-  rate              Float
+  rate              Decimal         @db.Decimal(14, 4)
   minQuantity       Int             @default(10)
   maxQuantity       Int             @default(100000)
   type              String          @default("default")
@@ -127,7 +128,7 @@ model Order {
   serviceName     String
   link            String
   quantity        Int
-  charge          Float
+  charge          Decimal     @db.Decimal(14, 4)
   startCount      Int?        @default(0)
   remains         Int?        @default(0)
   status          OrderStatus @default(pending)
@@ -142,9 +143,9 @@ model Transaction {
   userId        String
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   type          TransactionType
-  amount        Float
-  balanceBefore Float
-  balanceAfter  Float
+  amount        Decimal         @db.Decimal(14, 4)
+  balanceBefore Decimal         @db.Decimal(14, 4)
+  balanceAfter  Decimal         @db.Decimal(14, 4)
   description   String
   createdAt     DateTime        @default(now())
 }
@@ -175,11 +176,11 @@ model DepositRequest {
   user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
   method               String        @default("vodafone")
   senderPhone          String
-  amountEgp            Float
-  transferredAmountEgp Float
-  exchangeRate         Float
-  bonusUsd             Float         @default(0.0)
-  creditAmountUsd      Float
+  amountEgp            Decimal       @db.Decimal(14, 4)
+  transferredAmountEgp Decimal       @db.Decimal(14, 4)
+  exchangeRate         Decimal       @db.Decimal(14, 4)
+  bonusUsd             Decimal       @default(0) @db.Decimal(14, 4)
+  creditAmountUsd      Decimal       @db.Decimal(14, 4)
   status               DepositStatus @default(pending)
   adminNote            String?
   reviewedById         String?

@@ -1,5 +1,6 @@
 import axios, { type AxiosRequestConfig } from "axios";
 import { resolveAndPinProviderHost } from "@/lib/ssrf-guard";
+import { decryptProviderApiKey } from "@/lib/secret-crypto";
 
 export interface RemoteService {
   service: number | string;
@@ -33,7 +34,7 @@ export class SMMProviderClient {
 
   constructor(url: string, apiKey: string, username?: string) {
     this.url = url.trim();
-    this.apiKey = apiKey.trim();
+    this.apiKey = decryptProviderApiKey(apiKey).trim();
     this.username = username?.trim();
   }
 
@@ -69,6 +70,8 @@ export class SMMProviderClient {
         url: parsedUrl.toString(),
         httpsAgent,
         maxRedirects: 0,
+        maxContentLength: 10 * 1024 * 1024, // 10 MB limit to prevent OOM DoS
+        maxBodyLength: 10 * 1024 * 1024,
         headers: {
           ...DEFAULT_HEADERS,
           ...config.headers,
@@ -118,7 +121,7 @@ export class SMMProviderClient {
         timeout: 30000,
       });
     } catch (formError) {
-      // 2. Fallback: Try POST with JSON
+      // 2. Fallback: Try POST with JSON (never fall back to GET query params to avoid leaking API keys in URLs/logs)
       try {
         rawData = await this.safeRequest({
           method: "POST",
@@ -127,16 +130,7 @@ export class SMMProviderClient {
           timeout: 30000,
         });
       } catch {
-        // 3. Fallback: Try GET with query params
-        try {
-          rawData = await this.safeRequest({
-            method: "GET",
-            params,
-            timeout: 30000,
-          });
-        } catch {
-          throw formError;
-        }
+        throw formError;
       }
     }
 
