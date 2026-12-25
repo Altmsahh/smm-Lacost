@@ -193,7 +193,7 @@ export async function POST(req: Request) {
         typeof body.twoFactorCode === "string" ? body.twoFactorCode.trim() : "";
 
       if (!submittedOtp) {
-        const otp = String(crypto.randomInt(100000, 999999));
+        const otp = String(crypto.randomInt(100000, 1000000));
         await prisma.user.update({
           where: { id: user.id },
           data: {

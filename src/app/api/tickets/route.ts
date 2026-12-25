@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { userTicketCreateSchema, userTicketReplySchema } from "@/lib/validators";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 
 const USER_TICKET_INCLUDE = {
   messages: {
@@ -22,13 +23,32 @@ export async function GET(req: NextRequest) {
       return auth.response;
     }
 
-    const tickets = await prisma.ticket.findMany({
-      where: { userId: auth.user.id },
-      orderBy: { updatedAt: "desc" },
-      include: USER_TICKET_INCLUDE,
-    });
+    const { searchParams } = new URL(req.url);
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50));
+    const skip = (page - 1) * limit;
 
-    return NextResponse.json({ success: true, data: tickets });
+    const [tickets, total] = await Promise.all([
+      prisma.ticket.findMany({
+        where: { userId: auth.user.id },
+        orderBy: { updatedAt: "desc" },
+        include: USER_TICKET_INCLUDE,
+        take: limit,
+        skip,
+      }),
+      prisma.ticket.count({ where: { userId: auth.user.id } }),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      data: tickets,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (error) {
     console.error("GET /api/tickets error:", error);
     return NextResponse.json(
@@ -43,6 +63,17 @@ export async function POST(req: NextRequest) {
     const auth = await authorizeCookieRequest(req, "dashboard:access");
     if (!auth.authorized) {
       return auth.response;
+    }
+
+    const ticketLimit = await checkRateLimit(`tickets:write:user:${auth.user.id}`, {
+      limit: 10,
+      windowMs: 10 * 60 * 1000,
+    });
+    if (!ticketLimit.allowed) {
+      return rateLimitExceededResponse(
+        ticketLimit.retryAfterSeconds,
+        "تم إرسال عدد كبير من التذاكر أو الردود، يرجى الانتظار قليلاً ثم المحاولة مرة أخرى"
+      );
     }
 
     const body = await req.json();

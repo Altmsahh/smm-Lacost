@@ -39,12 +39,30 @@ export async function GET(req: NextRequest) {
       console.error("Order sync warning:", err);
     });
 
-    const orders = await prisma.order.findMany({
-      where: { userId: auth.user.id },
-      orderBy: { createdAt: "desc" },
-    });
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "100", 10) || 100));
+    const skip = (page - 1) * limit;
 
-    return NextResponse.json({ success: true, data: orders });
+    const [orders, total] = await Promise.all([
+      prisma.order.findMany({
+        where: { userId: auth.user.id },
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        skip,
+      }),
+      prisma.order.count({ where: { userId: auth.user.id } }),
+    ]);
+
+    return NextResponse.json({
+      success: true,
+      data: orders,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (error: unknown) {
     console.error("GET /api/orders error:", error);
     return NextResponse.json({ error: "تعذر جلب الطلبات، يرجى المحاولة لاحقاً" }, { status: 500 });
@@ -59,6 +77,17 @@ export async function POST(req: NextRequest) {
     }
 
     const user = auth.user;
+
+    const createLimit = await checkRateLimit(`orders:create:user:${user.id}`, {
+      limit: 30,
+      windowMs: 60 * 1000,
+    });
+    if (!createLimit.allowed) {
+      return rateLimitExceededResponse(
+        createLimit.retryAfterSeconds,
+        "تم إرسال عدد كبير من الطلبات، يرجى الانتظار دقيقة ثم المحاولة مرة أخرى"
+      );
+    }
 
     const body = await req.json();
     const validation = orderSchema.safeParse(body);

@@ -12,35 +12,45 @@ export async function GET(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const query = sanitizeSearchInput(searchParams.get("q") || "").trim();
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "100", 10) || 100));
+    const skip = (page - 1) * limit;
 
-    const users = await prisma.user.findMany({
-      where: query
-        ? {
-            OR: [
-              { username: { contains: query, mode: "insensitive" } },
-              { email: { contains: query, mode: "insensitive" } },
-              { whatsapp: { contains: query, mode: "insensitive" } },
-            ],
-          }
-        : undefined,
-      orderBy: { createdAt: "desc" },
-      select: {
-        id: true,
-        username: true,
-        email: true,
-        whatsapp: true,
-        balance: true,
-        role: true,
-        status: true,
-        createdAt: true,
-        _count: {
-          select: {
-            orders: true,
-            tickets: true,
+    const where = query
+      ? {
+          OR: [
+            { username: { contains: query, mode: "insensitive" as const } },
+            { email: { contains: query, mode: "insensitive" as const } },
+            { whatsapp: { contains: query, mode: "insensitive" as const } },
+          ],
+        }
+      : undefined;
+
+    const [users, total] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        skip,
+        select: {
+          id: true,
+          username: true,
+          email: true,
+          whatsapp: true,
+          balance: true,
+          role: true,
+          status: true,
+          createdAt: true,
+          _count: {
+            select: {
+              orders: true,
+              tickets: true,
+            },
           },
         },
-      },
-    });
+      }),
+      prisma.user.count({ where }),
+    ]);
 
     const missingWhatsappUserIds = users
       .filter((u) => !u.whatsapp)
@@ -75,7 +85,16 @@ export async function GET(req: NextRequest) {
       whatsapp: u.whatsapp || fallbackWhatsappByUserId.get(u.id) || null,
     }));
 
-    return NextResponse.json({ success: true, data: enrichedUsers });
+    return NextResponse.json({
+      success: true,
+      data: enrichedUsers,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
   } catch (error) {
     console.error("GET /api/admin/users error:", error);
     return NextResponse.json({ error: "Failed to fetch users" }, { status: 500 });

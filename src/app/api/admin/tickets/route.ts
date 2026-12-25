@@ -80,14 +80,22 @@ export async function GET(req: NextRequest) {
           }
         : searchWhere;
 
-    const [tickets, users] = await Promise.all([
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "100", 10) || 100));
+    const skip = (page - 1) * limit;
+
+    const [tickets, total, users] = await Promise.all([
       prisma.ticket.findMany({
         where,
         orderBy: { updatedAt: "desc" },
         include: TICKET_INCLUDE,
+        take: limit,
+        skip,
       }),
+      prisma.ticket.count({ where }),
       prisma.user.findMany({
         orderBy: { username: "asc" },
+        take: 200,
         select: { id: true, username: true, email: true },
       }),
     ]);
@@ -95,6 +103,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       data: tickets,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
       meta: { users },
     });
   } catch (error) {

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { authorizeCookieRequest } from "@/lib/server-session";
 import { setSessionCookie, getPermissionMaskForRole } from "@/lib/session";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 import {
   accountPasswordSchema,
   accountPreferencesSchema,
@@ -86,6 +87,26 @@ export async function PATCH(req: NextRequest) {
 
     const body = await req.json();
     const action = typeof body?.action === "string" ? body.action : "";
+
+    if (
+      action === "change_password" ||
+      action === "toggle_2fa" ||
+      action === "update_profile"
+    ) {
+      const sensitiveLimit = await checkRateLimit(
+        `account:sensitive:user:${auth.user.id}`,
+        {
+          limit: 10,
+          windowMs: 15 * 60 * 1000,
+        }
+      );
+      if (!sensitiveLimit.allowed) {
+        return rateLimitExceededResponse(
+          sensitiveLimit.retryAfterSeconds,
+          "تم تجاوز عدد محاولات تعديل إعدادات الحساب الحساسة، يرجى الانتظار قليلاً ثم المحاولة مرة أخرى"
+        );
+      }
+    }
 
     if (action === "update_profile") {
       const parsed = accountProfileSchema.safeParse(body);

@@ -156,12 +156,19 @@ export async function GET(req: NextRequest) {
     const where: Prisma.ServiceWhereInput =
       andConditions.length > 0 ? { AND: andConditions } : {};
 
-    const [services, categories, providers, rawTypes] = await Promise.all([
+    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+    const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "200", 10) || 200));
+    const skip = (page - 1) * limit;
+
+    const [services, total, categories, providers, rawTypes] = await Promise.all([
       prisma.service.findMany({
         where,
         orderBy,
         include: ADMIN_SERVICE_INCLUDE,
+        take: limit,
+        skip,
       }),
+      prisma.service.count({ where }),
       prisma.serviceCategory.findMany({
         orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
         select: { id: true, name: true, slug: true, sortOrder: true },
@@ -190,6 +197,12 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       data: services,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
       meta: { categories, providers, types },
     });
   } catch (error) {
