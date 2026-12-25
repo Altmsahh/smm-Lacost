@@ -158,9 +158,12 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const runs = rawRuns && REGEX.POSITIVE_INT.test(rawRuns) ? parseInt(rawRuns, 10) : undefined;
-      const interval =
-        rawInterval && REGEX.POSITIVE_INT.test(rawInterval) ? parseInt(rawInterval, 10) : undefined;
+      if (rawRuns || rawInterval) {
+        return NextResponse.json(
+          { error: "Drip-feed (runs/interval) is not supported" },
+          { status: 400 }
+        );
+      }
 
       const serviceId = parseInt(rawService, 10);
       const quantity = parseInt(rawQuantity, 10);
@@ -224,8 +227,6 @@ export async function POST(req: NextRequest) {
             service: service.providerServiceId,
             link,
             quantity,
-            ...(runs ? { runs } : {}),
-            ...(interval ? { interval } : {}),
           });
           if (provResult?.order) {
             await prisma.order.update({
@@ -448,10 +449,14 @@ export async function POST(req: NextRequest) {
       if (!REGEX.ORDER_ID_LIST.test(rawOrders)) {
         return NextResponse.json({ error: "Invalid orders parameter" }, { status: 400 });
       }
-      const orderIds = rawOrders
-        .split(",")
-        .map((id) => parseInt(id.trim(), 10))
-        .filter((id) => !isNaN(id));
+      const orderIds = Array.from(
+        new Set(
+          rawOrders
+            .split(",")
+            .map((id) => parseInt(id.trim(), 10))
+            .filter((id) => !isNaN(id))
+        )
+      );
 
       const orders = await prisma.order.findMany({
         where: { id: { in: orderIds }, userId: user.id },
@@ -465,32 +470,55 @@ export async function POST(req: NextRequest) {
           results.push({ order: id, cancel: { error: "Incorrect order ID" } });
           continue;
         }
-        if (ord.status === "completed" || ord.status === "cancelled" || ord.status === "refunded") {
+        if (
+          ord.status === "completed" ||
+          ord.status === "cancelled" ||
+          ord.status === "refunded" ||
+          ord.status === "partial"
+        ) {
           results.push({ order: id, cancel: { error: "Order cannot be cancelled" } });
           continue;
         }
-        if (ord.providerOrderId && ord.service?.provider) {
+
+        // Provider-linked orders: NEVER auto-refund immediately.
+        // Forward cancel request to upstream provider; refund occurs atomically in order-sync.ts
+        // only once the provider confirms the order is actually cancelled.
+        if (ord.providerOrderId) {
+          if (!ord.service?.provider) {
+            results.push({ order: id, cancel: { error: "Provider not available for cancellation" } });
+            continue;
+          }
           try {
             const client = new SMMProviderClient(
               ord.service.provider.url,
               ord.service.provider.apiKey,
               ord.service.provider.username || undefined
             );
-            await client.requestCancel(ord.providerOrderId);
+            const provRes = await client.requestCancel(ord.providerOrderId);
+            if (provRes && typeof provRes === "object" && "error" in provRes && provRes.error) {
+              results.push({ order: id, cancel: { error: "Order cannot be cancelled by provider" } });
+              continue;
+            }
+            results.push({ order: id, cancel: 1 });
           } catch {
-            // proceed with local cancellation/refund
+            results.push({ order: id, cancel: { error: "Failed to request cancellation from provider" } });
           }
+          continue;
         }
-        await prisma.$transaction(async (tx) => {
+
+        // Local-only orders (no providerOrderId): atomic conditional cancel & refund
+        const cancelledLocally = await prisma.$transaction(async (tx) => {
           const claimed = await tx.order.updateMany({
             where: {
               id: ord.id,
-              status: { notIn: ["cancelled", "refunded", "completed"] },
+              userId: user.id,
+              providerOrderId: null,
+              status: { in: ["pending", "processing", "in_progress"] },
             },
             data: { status: "cancelled" },
           });
           if (claimed.count === 0) {
-            return;
+            return false;
           }
 
           const ordCharge = Number(ord.charge);
@@ -513,8 +541,14 @@ export async function POST(req: NextRequest) {
               },
             });
           }
+          return true;
         });
-        results.push({ order: id, cancel: 1 });
+
+        results.push(
+          cancelledLocally
+            ? { order: id, cancel: 1 }
+            : { order: id, cancel: { error: "Order cannot be cancelled" } }
+        );
       }
 
       return NextResponse.json(results);
